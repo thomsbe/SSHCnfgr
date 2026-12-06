@@ -242,6 +242,11 @@ Verifikation:
   - `.github/workflows/windows-installer.yml`: automatischer Windows-Setup-Build, Silent-Install/Uninstall-Smoke-Test, Release-Upload und opt-in `publish-winget`-Job.
   - Dokumentation in `doc/windows-release.md` und `README.md` ergaenzt.
 
+### 8.3 Alias-Schema-Fix fuer OpenSSH `Match originalhost` (v1.1.1, erledigt 2026-12-06)
+
+- Alias-Generator in `enrich.py` sowie GUI-Texte und `README.md` von `USER@kurzname` auf `USER.kurzname` (bzw. `USER.ip`) umgestellt und `@` in `_UNSAFE_ALIAS_RE` herausgefiltert, da OpenSSH `@` als Trenner fuer `User@Host` interpretiert und `Match originalhost`-Regeln sonst nicht greifen.
+- Rueckwaertskompatibilitaet gewahrt: bestehende `user@host`-Eintraege bleiben ladbar und lassen sich per Sammel-Aktion („Aliase generieren“) direkt migrieren.
+
 ## 9. Offene Punkte (fachlich)
 
 ### Hoch

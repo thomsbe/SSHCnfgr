@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (with PEP 440 pre-release tags).
 
+## [1.1.1] - 2026-12-06
+
+### Fixed
+- **OpenSSH-compatible host alias format (`USER.kurzname` instead of `USER@kurzname`):** Changed the alias generator (`build_alias_base`, single-host suggestion, and bulk rename) from `USER@kurzname` to `USER.kurzname` (and `USER.ip`) and stripped `@` in `_UNSAFE_ALIAS_RE`. OpenSSH splits target arguments containing `@` into `User` and `Host`, which broke `Host` and `Match originalhost` rules (notably on macOS and standard OpenSSH clients). Existing `user@host` entries remain loadable and can be migrated in one step via **„Aliase generieren“** in the Qt6 GUI.
+
 ## [1.1.0] - 2026-11-28
 
 Full Windows desktop support, standalone Windows installer (Inno Setup), and Winget packaging (`ThomsBe.SSHCnfgr`).

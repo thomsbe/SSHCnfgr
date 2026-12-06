@@ -2,7 +2,7 @@
 ; Baut einen Windows-Installer (ohne Admin-Zwang, optional systemweit & Winget-tauglich).
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.0"
+  #define MyAppVersion "1.1.1"
 #endif
 
 #define MyAppName "SSHCnfgr"

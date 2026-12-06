@@ -340,7 +340,7 @@ class SSHCnfgrWindow(QMainWindow):
         self.btn_bulk_disable.clicked.connect(lambda: self.action_bulk_set_enabled(False))
         self.btn_bulk_aliases = QPushButton("Aliase generieren", bulk_box)
         self.btn_bulk_aliases.setToolTip(
-            "Benennt markierte Hosts nach dem Schema USER@kurzname (oder USER@ip) um"
+            "Benennt markierte Hosts nach dem Schema USER.kurzname (oder USER.ip) um"
         )
         self.btn_bulk_aliases.clicked.connect(self.action_bulk_generate_aliases)
         self.btn_bulk_dns_enrich = QPushButton("DNS anreichern", bulk_box)
@@ -368,10 +368,10 @@ class SSHCnfgrWindow(QMainWindow):
 
         alias_row = QHBoxLayout()
         self.in_host_name_alias = QLineEdit(details_group)
-        self.in_host_name_alias.setPlaceholderText("z. B. baer@sdvdmg-mongodb")
+        self.in_host_name_alias.setPlaceholderText("z. B. baer.sdvdmg-mongodb")
         self.btn_generate_alias = QPushButton("Name generieren", details_group)
         self.btn_generate_alias.setToolTip(
-            "Erzeugt Alias im Format USER@kurzname (oder USER@ip) fuer VS Code"
+            "Erzeugt Alias im Format USER.kurzname (oder USER.ip) fuer OpenSSH & VS Code"
         )
         self.btn_generate_alias.clicked.connect(self.action_generate_single_alias)
         alias_row.addWidget(self.in_host_name_alias, stretch=1)
@@ -1060,7 +1060,7 @@ class SSHCnfgrWindow(QMainWindow):
             )
 
         menu.addSeparator()
-        act_aliases = menu.addAction(f"Aliase generieren (USER@host) ({count})…")
+        act_aliases = menu.addAction(f"Aliase generieren (USER.host) ({count})…")
         act_aliases.triggered.connect(self.action_bulk_generate_aliases)
         act_dns = menu.addAction(f"Per DNS anreichern (FQDN/IP) ({count})")
         act_dns.triggered.connect(self.action_bulk_dns_enrich)
@@ -1241,7 +1241,7 @@ class SSHCnfgrWindow(QMainWindow):
         self._set_status(f"Host gespeichert: {candidate.name}")
 
     def action_generate_single_alias(self) -> None:
-        """Schlaegt fuer den aktuellen Host im Formular einen Alias USER@kurzname vor."""
+        """Schlaegt fuer den aktuellen Host im Formular einen Alias USER.kurzname vor."""
         existing = self.db.get_by_id(self.selected_host_id) if self.selected_host_id else None
         probe = copy.deepcopy(existing) if existing is not None else HostEntry()
         probe.host_name = self.in_host_hostname.text().strip()
@@ -1298,7 +1298,7 @@ class SSHCnfgrWindow(QMainWindow):
         self._set_status(f"DNS ergaenzt: {', '.join(parts)} (zum Uebernehmen Speichern klicken)")
 
     def action_bulk_generate_aliases(self, *, skip_confirm: bool = False) -> None:
-        """Benennt alle markierten Hosts nach dem Schema USER@kurzname (oder USER@ip) um."""
+        """Benennt alle markierten Hosts nach dem Schema USER.kurzname (oder USER.ip) um."""
         target_ids = set(self.selected_host_ids())
         if not target_ids:
             self._set_status("Keine Hosts markiert")
@@ -1309,7 +1309,7 @@ class SSHCnfgrWindow(QMainWindow):
             QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
             return
         if not renames:
-            self._set_status("Alle markierten Hosts entsprechen bereits dem Schema USER@kurzname")
+            self._set_status("Alle markierten Hosts entsprechen bereits dem Schema USER.kurzname")
             return
 
         if not skip_confirm:
@@ -1319,7 +1319,7 @@ class SSHCnfgrWindow(QMainWindow):
             answer = QMessageBox.question(
                 self,
                 "Aliase generieren",
-                f"{len(renames)} Host(s) nach Schema USER@kurzname umbenennen?\n\n"
+                f"{len(renames)} Host(s) nach Schema USER.kurzname umbenennen?\n\n"
                 + "\n".join(preview_lines),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes,

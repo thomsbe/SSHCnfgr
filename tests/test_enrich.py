@@ -153,14 +153,22 @@ class AliasGeneratorTests(unittest.TestCase):
                 HostEntry(id="h3", name="old3", host_name="10.0.0.12"),
             ],
         )
-        self.assertEqual(build_alias_base(db.hosts[0], db), "baer@sdvdmg-mongodb")
-        self.assertEqual(build_alias_base(db.hosts[1], db), "ops@app01")
-        self.assertEqual(build_alias_base(db.hosts[2], db), "fallback@10.0.0.12")
+        self.assertEqual(build_alias_base(db.hosts[0], db), "baer.sdvdmg-mongodb")
+        self.assertEqual(build_alias_base(db.hosts[1], db), "ops.app01")
+        self.assertEqual(build_alias_base(db.hosts[2], db), "fallback.10.0.0.12")
 
         no_user_db = HostDatabase(
             hosts=[HostEntry(id="h4", name="old4", host_name="Web01.Example.ORG")]
         )
         self.assertEqual(build_alias_base(no_user_db.hosts[0], no_user_db), "web01")
+
+        # '@' darf nicht im generierten Alias landen (bricht OpenSSH Match originalhost).
+        at_user_db = HostDatabase(
+            hosts=[HostEntry(id="h5", name="baer@app", host_name="app.example.org", user="baer@ad")]
+        )
+        generated_at = build_alias_base(at_user_db.hosts[0], at_user_db)
+        self.assertNotIn("@", generated_at)
+        self.assertEqual(generated_at, "baerad.app")
 
     def test_suggest_and_bulk_generate_aliases_resolve_collisions(self) -> None:
         db = HostDatabase(
@@ -187,21 +195,21 @@ class AliasGeneratorTests(unittest.TestCase):
         )
 
         # Einzelvorschlag fuer h1 ohne Kollision.
-        self.assertEqual(suggest_host_alias(db.hosts[0], db), "baer@app")
+        self.assertEqual(suggest_host_alias(db.hosts[0], db), "baer.app")
 
         updated_db, renames, errors = bulk_generate_aliases(db, {"h1", "h2", "h3"})
         self.assertEqual(errors, [])
         self.assertEqual(
             renames,
             [
-                ("srv-a", "baer@app"),
-                ("srv-b", "baer@app-2"),
-                ("srv-c", "baer@app-3"),
+                ("srv-a", "baer.app"),
+                ("srv-b", "baer.app-2"),
+                ("srv-c", "baer.app-3"),
             ],
         )
         self.assertEqual(
             [h.name for h in updated_db.hosts],
-            ["baer@app", "baer@app-2", "baer@app-3"],
+            ["baer.app", "baer.app-2", "baer.app-3"],
         )
         # Original-DB unveraendert.
         self.assertEqual([h.name for h in db.hosts], ["srv-a", "srv-b", "srv-c"])

@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from .dedup import is_ip_address, normalize_ip
 from .model import HostDatabase, HostEntry
 
-_UNSAFE_ALIAS_RE = re.compile(r"[\s*?!]+")
+# '@' trennt in OpenSSH User und Zielhost und bricht daher Host-/Match-originalhost-Regeln.
+_UNSAFE_ALIAS_RE = re.compile(r"[\s*?!@]+")
 
 CanonResolver = Callable[[str], tuple[str | None, list[str]]]
 ReverseResolver = Callable[[str], str | None]
@@ -225,7 +226,7 @@ def apply_dns_enrichment(
 
 
 def build_alias_base(host: HostEntry, db: HostDatabase) -> str:
-    """Erzeugt den Basis-Alias im Format USER@kurzname (oder USER@ip / kurzname)."""
+    """Erzeugt den Basis-Alias im Format USER.kurzname (oder USER.ip / kurzname)."""
     raw_host = host.host_name.strip()
     if not raw_host:
         return ""
@@ -243,7 +244,7 @@ def build_alias_base(host: HostEntry, db: HostDatabase) -> str:
     effective_user = (db.resolve_user(host) or "").strip()
     effective_user = _UNSAFE_ALIAS_RE.sub("", effective_user)
     if effective_user:
-        return f"{effective_user}@{host_part}"
+        return f"{effective_user}.{host_part}"
     return host_part
 
 
@@ -253,7 +254,7 @@ def suggest_host_alias(
     *,
     reserved_names: set[str] | None = None,
 ) -> str:
-    """Schlaegt einen eindeutigen Alias im Format USER@kurzname (mit -2/-3 bei Kollision) vor."""
+    """Schlaegt einen eindeutigen Alias im Format USER.kurzname (mit -2/-3 bei Kollision) vor."""
     base = build_alias_base(host, db)
     if not base:
         return host.name
@@ -275,7 +276,7 @@ def bulk_generate_aliases(
     db: HostDatabase,
     host_ids: set[str],
 ) -> tuple[HostDatabase, list[tuple[str, str]], list[str]]:
-    """Benennt mehrere Hosts transaktional nach dem Schema USER@kurzname um.
+    """Benennt mehrere Hosts transaktional nach dem Schema USER.kurzname um.
 
     Rueckgabe: (candidate_db, renames[(old_name, new_name)], validation_errors)
     """

@@ -373,7 +373,7 @@ class QtGuiTests(unittest.TestCase):
                     self.assertEqual(window.in_host_ip.text(), "10.20.30.40")
 
                     window.action_generate_single_alias()
-                    self.assertEqual(window.in_host_name_alias.text(), "baer@sdvdmg-mongodb")
+                    self.assertEqual(window.in_host_name_alias.text(), "baer.sdvdmg-mongodb")
                     window.action_save_host()
 
                     # IP-Spalte (Index 2) & Suche nach IP testen.
@@ -412,17 +412,17 @@ class QtGuiTests(unittest.TestCase):
                     h1 = reloaded.get_by_id("h1")
                     h2 = reloaded.get_by_id("h2")
                     assert h1 is not None and h2 is not None
-                    self.assertEqual(h1.name, "baer@sdvdmg-mongodb")
+                    self.assertEqual(h1.name, "baer.sdvdmg-mongodb")
                     self.assertEqual(h1.ip, "10.20.30.40")
-                    self.assertEqual(h2.name, "baer@db01")
+                    self.assertEqual(h2.name, "baer.db01")
                     self.assertEqual(h2.host_name, "db01.slub-dresden.de")
                     self.assertEqual(h2.ip, "10.0.0.12")
 
                     window._refresh_preview()
                     preview = window.preview_edit.toPlainText()
-                    self.assertIn("Host baer@sdvdmg-mongodb", preview)
+                    self.assertIn("Host baer.sdvdmg-mongodb", preview)
                     self.assertIn("  # IP: 10.20.30.40", preview)
-                    self.assertIn("Host baer@db01", preview)
+                    self.assertIn("Host baer.db01", preview)
                     self.assertIn("  # IP: 10.0.0.12", preview)
                 finally:
                     window.close()

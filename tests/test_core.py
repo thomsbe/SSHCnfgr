@@ -384,14 +384,14 @@ class GeneratorAndStoreTests(unittest.TestCase):
             hosts=[
                 HostEntry(
                     id="h1",
-                    name="baer@sdvdmg-mongodb",
+                    name="baer.sdvdmg-mongodb",
                     host_name="sdvdmg-mongodb.slub-dresden.de",
                     ip="10.20.30.40",
                     user="baer",
                 ),
                 HostEntry(
                     id="h2",
-                    name="baer@10.0.0.5",
+                    name="baer.10.0.0.5",
                     host_name="10.0.0.5",
                     ip="10.0.0.5",
                     user="baer",
@@ -421,7 +421,7 @@ class GeneratorAndStoreTests(unittest.TestCase):
             imported_db, _report = import_ssh_config(cfg_path)
 
             imported_mongo = next(
-                (h for h in imported_db.hosts if h.name == "baer@sdvdmg-mongodb"),
+                (h for h in imported_db.hosts if h.name == "baer.sdvdmg-mongodb"),
                 None,
             )
             assert imported_mongo is not None
@@ -447,7 +447,7 @@ class GeneratorAndStoreTests(unittest.TestCase):
         merged = build_merged_host(
             dup_group,
             primary_host_id="m2",
-            target_name="baer@sdvdmg-mongodb",
+            target_name="baer.sdvdmg-mongodb",
             resolved_fields={"host_name": "sdvdmg-mongodb.slub-dresden.de"},
         )
         self.assertEqual(merged.host_name, "sdvdmg-mongodb.slub-dresden.de")

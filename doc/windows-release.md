@@ -44,22 +44,22 @@ Der Workflow [.github/workflows/windows-installer.yml](../.github/workflows/wind
 
 Vor der Automatisierung muss das Paket einmalig in `microsoft/winget-pkgs` aufgenommen werden:
 
-1. Ein GitHub Release (z. B. `v1.1.0`) mit hochgeladener `SSHCnfgr-1.1.0-x64-setup.exe` erstellen.
+1. Ein GitHub Release (z. B. `v1.1.1`) mit hochgeladener `SSHCnfgr-1.1.1-x64-setup.exe` erstellen.
 2. Das vom Workflow erzeugte Artefakt `dist/winget/manifests/t/ThomsBe/SSHCnfgr/<version>/` herunterladen (oder lokal erzeugen):
    ```powershell
    uv run python packaging/winget/generate_manifest.py `
-     --version 1.1.0 `
+     --version 1.1.1 `
      --sha256 <SHA256_AUS_SHA256SUMS> `
-     --out-dir dist\winget\manifests\t\ThomsBe\SSHCnfgr\1.1.0
+     --out-dir dist\winget\manifests\t\ThomsBe\SSHCnfgr\1.1.1
    ```
 3. Manifest lokal gegen das offizielle Winget-Schema validieren:
    ```powershell
-   winget validate --manifest dist\winget\manifests\t\ThomsBe\SSHCnfgr\1.1.0
+   winget validate --manifest dist\winget\manifests\t\ThomsBe\SSHCnfgr\1.1.1
    ```
 4. Per `wingetcreate submit` (oder PR im Fork von `microsoft/winget-pkgs`) einreichen:
    ```powershell
    winget install Microsoft.WingetCreate
-   wingetcreate submit dist\winget\manifests\t\ThomsBe\SSHCnfgr\1.1.0
+   wingetcreate submit dist\winget\manifests\t\ThomsBe\SSHCnfgr\1.1.1
    ```
 
 ### 2. Automatische Updates fuer alle Folge-Releases

@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/thomsbe/SSHCnfgr/blob/main/LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](https://www.python.org/)
-[![Version: 1.1.0](https://img.shields.io/badge/Version-1.1.0-brightgreen.svg)](https://pypi.org/project/sshcnfgr/)
+[![Version: 1.1.1](https://img.shields.io/badge/Version-1.1.1-brightgreen.svg)](https://pypi.org/project/sshcnfgr/)
 
 **SSHCnfgr** verwaltet deine OpenSSH-Hosts, Gruppen und Identities über eine einzige, saubere TOML-Datei (`~/.ssh/sshcnfgr.toml`) — per **Textual-TUI**, optionaler **Qt6-Desktop-GUI** (Wayland/X11/macOS/Windows) oder **Click-CLI**.
 
@@ -13,7 +13,7 @@
 - **Eine einzige Datei neben `~/.ssh/config`:** Alles liegt in `~/.ssh/sshcnfgr.toml` (auf Linux/macOS automatisch mit `0600`-Rechten, unter Windows in `%USERPROFILE%\.ssh\sshcnfgr.toml`) — ideal für den direkten Start per `uvx`.
 - **TOML als Source of Truth:** Deaktivierte Hosts bleiben in der Datenbank erhalten, landen aber nicht in der generierten OpenSSH-Config (`~/.ssh/config.generated`, ebenfalls `0600`).
 - **Dubletten finden & zusammenführen (inkl. optionalem DNS-Check):** Erkennt Hosts mit gleichem Ziel (`HostName` + effektiver `Port` + effektiver `User`) sowie auf Knopfdruck (**„Per DNS prüfen“**) auch versteckte Dubletten zwischen Hostname und IP (inkl. PTR-Hinweis), zeigt Feld-Konflikte übersichtlich an und führt Einträge interaktiv zusammen.
-- **DNS-Anreicherung (FQDN + IP) & Alias-Generator (`USER@kurzname`):** Ergänzt auf Knopfdruck (einzeln oder als Sammel-Aktion) Kurznamen um Domain-FQDN + IP (und prüft reine IPs per FCrDNS), speichert FQDN und IP sauber gemeinsam in `sshcnfgr.toml` sowie als `# IP:`-Kommentar (verlustfreier Roundtrip mit `import`/`generate`) und benennt Einträge per Klick konsistent nach `USER@kurzname` um — ideal für die VS-Code-Remote-SSH-Liste.
+- **DNS-Anreicherung (FQDN + IP) & Alias-Generator (`USER.kurzname`):** Ergänzt auf Knopfdruck (einzeln oder als Sammel-Aktion) Kurznamen um Domain-FQDN + IP (und prüft reine IPs per FCrDNS), speichert FQDN und IP sauber gemeinsam in `sshcnfgr.toml` sowie als `# IP:`-Kommentar (verlustfreier Roundtrip mit `import`/`generate`) und benennt Einträge per Klick konsistent nach `USER.kurzname` um — OpenSSH- und `Match originalhost`-kompatibel (ohne `@`), ideal für die VS-Code-Remote-SSH-Liste.
 - **Gruppen-Reihenfolge (Drag & Drop) & `Match originalhost`-Regeln:** Sortiere Gruppen in der Qt6-GUI frei per Drag & Drop — `config.generated` (und damit auch **VS Code Remote-SSH**) listet Hosts nach ihrer ersten Gruppe in genau dieser Reihenfolge. Gruppen-Defaults (`Identity`, `User`, `Port`, `ProxyJump`, `IdentitiesOnly`, …) werden als saubere OpenSSH-`Match originalhost`-Blöcke erzeugt.
 - **Mehrfachauswahl & Sammel-Aktionen (Qt6-GUI):** Mehrere Hosts per `Ctrl+Klick`, `Shift+Klick` oder `Ctrl+A` (auch nach Live-Suche!) markieren und per Sammel-Aktionen-Leiste oder Rechtsklick in einem Rutsch einer Gruppe zuweisen, als 1. Gruppe setzen, aktivieren/deaktivieren oder löschen.
 - **TUI, Qt6-GUI & CLI:** Im Terminal mit Textual, auf dem Desktop optional mit PySide6/Qt6 (Live-Suche, Gruppen-/Identity-Tabs, `extra_options`-Editor, Config-Vorschau) oder skriptbar über die CLI.

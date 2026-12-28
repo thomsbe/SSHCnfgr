@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/thomsbe/SSHCnfgr/blob/main/LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](https://www.python.org/)
-[![Version: 1.1.1](https://img.shields.io/badge/Version-1.1.1-brightgreen.svg)](https://pypi.org/project/sshcnfgr/)
+[![Version: 1.1.2](https://img.shields.io/badge/Version-1.1.2-brightgreen.svg)](https://pypi.org/project/sshcnfgr/)
 
 **SSHCnfgr** verwaltet deine OpenSSH-Hosts, Gruppen und Identities über eine einzige, saubere TOML-Datei (`~/.ssh/sshcnfgr.toml`) — per **Textual-TUI**, optionaler **Qt6-Desktop-GUI** (Wayland/X11/macOS/Windows) oder **Click-CLI**.
 
@@ -88,6 +88,21 @@ Für Windows (x64) baut der GitHub-Workflow bei jedem [GitHub Release](https://g
    ```
 
 Details zum lokalen Windows-Build (`packaging/windows/build_windows.ps1`) und zur Winget-Einreichung stehen in [doc/windows-release.md](doc/windows-release.md).
+
+### macOS App-Bundle & DMG (ohne Python / ohne `uv`)
+
+Für macOS (Apple Silicon `arm64`, ab macOS 12) baut der GitHub-Workflow bei jedem [GitHub Release](https://github.com/thomsbe/SSHCnfgr/releases) ein fertiges **DMG-Image** (`SSHCnfgr-*-macos-arm64.dmg`) inklusive gebündelter Qt6-GUI (`SSHCnfgr.app`) sowie CLI/TUI:
+
+1. `SSHCnfgr-*-macos-arm64.dmg` von den [GitHub Releases](https://github.com/thomsbe/SSHCnfgr/releases) herunterladen, öffnen und **SSHCnfgr.app** in den Ordner **Programme (`Applications`)** ziehen.
+2. **SSHCnfgr.app** per Doppelklick / Spotlight starten (öffnet direkt die Qt6-GUI). *(Da das Release-DMG ad-hoc signiert und nicht von Apple notarisiert ist, ggf. beim ersten Start in „Systemeinstellungen → Datenschutz & Sicherheit“ freigeben oder `xattr -dr com.apple.quarantine /Applications/SSHCnfgr.app` ausführen.)*
+3. **Optional CLI/TUI im Terminal aktivieren:**
+   ```bash
+   ln -sf /Applications/SSHCnfgr.app/Contents/MacOS/SSHCnfgr ~/.local/bin/sshcnfgr
+   sshcnfgr        # startet die TUI
+   sshcnfgr gui    # startet die Qt6-GUI
+   ```
+
+Details zum lokalen macOS-Build (`packaging/macos/build_macos.sh`) und optionalem Developer-ID-Signing stehen in [doc/macos-release.md](doc/macos-release.md).
 
 ---
 
@@ -200,5 +215,7 @@ sshcnfgr generate
 On Linux desktops (without Python or `uv`), download `SSHCnfgr-*-x86_64.AppImage` from [GitHub Releases](https://github.com/thomsbe/SSHCnfgr/releases). Open it in **Gear Lever** for one-click app-menu integration and automatic delta updates (`gh-releases-zsync` metadata and `.zsync` files are included), or make it executable (`chmod +x`) and run it directly (opens the Qt6 GUI by default; CLI/TUI arguments also work).
 
 On Windows (x64, without Python or `uv`), download `SSHCnfgr-*-x64-setup.exe` from [GitHub Releases](https://github.com/thomsbe/SSHCnfgr/releases) for a standalone Qt6 GUI (`SSHCnfgr.exe`) and CLI/TUI (`sshcnfgr` on `PATH`) installation (or install/update via `winget install ThomsBe.SSHCnfgr` once published to `microsoft/winget-pkgs`). See [doc/windows-release.md](doc/windows-release.md) for local build and Winget release steps.
+
+On macOS (Apple Silicon `arm64`, without Python or `uv`), download `SSHCnfgr-*-macos-arm64.dmg` from [GitHub Releases](https://github.com/thomsbe/SSHCnfgr/releases) and drag `SSHCnfgr.app` to `Applications` (opens the Qt6 GUI on double-click; symlink `SSHCnfgr.app/Contents/MacOS/SSHCnfgr` to `~/.local/bin/sshcnfgr` for CLI/TUI access). See [doc/macos-release.md](doc/macos-release.md) for local build and signing details.
 
 Licensed under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for security reporting and [CONTRIBUTING.md](CONTRIBUTING.md) for development details.

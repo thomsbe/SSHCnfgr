@@ -76,5 +76,42 @@ class WindowsIconGeneratorTests(unittest.TestCase):
             self.assertEqual((reserved, ico_type, count), (0, 1, len(mod.ICO_SIZES)))
 
 
+@unittest.skipUnless(HAS_PYSIDE6, "PySide6-Essentials nicht installiert")
+class MacosIconGeneratorTests(unittest.TestCase):
+    def test_generate_icons_produces_valid_png_and_icns(self) -> None:
+        mod = _load_module("macos_icon_gen", "packaging/macos/generate_icons.py")
+        svg_path = ROOT_DIR / "src" / "sshcnfgr" / "assets" / "sshcnfgr.svg"
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            png_path, icns_path = mod.generate_icons(svg_path, Path(tmp_dir))
+
+            png_bytes = png_path.read_bytes()
+            self.assertTrue(png_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
+
+            icns_bytes = icns_path.read_bytes()
+            magic, total_len = struct.unpack(">4sI", icns_bytes[:8])
+            self.assertEqual(magic, b"icns")
+            self.assertEqual(total_len, len(icns_bytes))
+
+    def test_pack_icns_produces_all_expected_ostypes(self) -> None:
+        mod = _load_module("macos_icon_gen", "packaging/macos/generate_icons.py")
+        dummy_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        png_by_size = {size: dummy_png for _, size in mod.ICNS_PNG_TYPES}
+
+        icns_bytes = mod._pack_icns(png_by_size)
+        magic, total_len = struct.unpack(">4sI", icns_bytes[:8])
+        self.assertEqual(magic, b"icns")
+        self.assertEqual(total_len, len(icns_bytes))
+
+        # Alle erwarteten OSType-Chunks muessen enthalten sein
+        found_types: list[bytes] = []
+        offset = 8
+        while offset < len(icns_bytes):
+            ostype, chunk_len = struct.unpack(">4sI", icns_bytes[offset : offset + 8])
+            found_types.append(ostype)
+            offset += chunk_len
+        self.assertEqual(found_types, [ostype for ostype, _ in mod.ICNS_PNG_TYPES])
+
+
 if __name__ == "__main__":
     unittest.main()

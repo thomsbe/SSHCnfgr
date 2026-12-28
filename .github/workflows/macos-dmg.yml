@@ -1,0 +1,56 @@
+name: Build macOS DMG
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing GitHub release tag to attach built assets to"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-dmg:
+    name: Build macOS DMG (arm64 / macos-latest)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Sync dependencies with Qt extra
+        run: uv sync --python 3.12 --extra qt
+
+      - name: Build macOS .app bundle and .dmg
+        run: ./packaging/macos/build_macos.sh
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sshcnfgr-macos-arm64
+          path: |
+            dist/SSHCnfgr-*-macos-*.dmg
+            dist/SSHCnfgr-*-macos-*.SHA256SUMS.txt
+
+      - name: Attach macOS DMG to GitHub Release
+        if: github.event_name == 'release' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+        run: |
+          gh release upload "$TARGET_TAG" \
+            dist/SSHCnfgr-*-macos-*.dmg \
+            dist/SSHCnfgr-*-macos-*.SHA256SUMS.txt \
+            --clobber

@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (with PEP 440 pre-release tags).
 
+## [1.1.2] - 2026-12-28
+
+Standalone macOS `.app` bundle and `.dmg` installer (Apple Silicon `arm64`) with automated GitHub Release workflow.
+
+### Added
+- **macOS `.app` bundle & `.dmg` installer (`SSHCnfgr-*-macos-arm64.dmg`):** Added `packaging/macos/` (`sshcnfgr.spec`, `entry.py`, `entitlements.plist`, and `build_macos.sh`) bundling Python, `sshcnfgr`, Textual, and `PySide6-Essentials` via PyInstaller into a standalone `SSHCnfgr.app`, packaged as a compressed Drag-and-Drop DMG with an `Applications` symlink, Apple Silicon ad-hoc code-signature verification (plus optional Developer ID signing via `CODESIGN_IDENTITY`), read-only mount smoke testing, and SHA256 checksums.
+- **Smart macOS bundle entry point:** Launching `SSHCnfgr.app` from Finder, Dock, or Spotlight opens the Qt6 desktop GUI directly (filtering LaunchServices `-psn_*` flags); passing CLI arguments delegates to the standard CLI/TUI, and symlinking `SSHCnfgr.app/Contents/MacOS/SSHCnfgr` as `sshcnfgr` launches the TUI by default.
+- **Automatic macOS `.icns`/`.png` icon generation:** `packaging/macos/generate_icons.py` renders multi-resolution PNG-in-ICNS icons (16–1024 px including `@2x` Retina sizes) and a 256×256 `.png` directly from `src/sshcnfgr/assets/sshcnfgr.svg` via PySide6 without external imaging dependencies, covered by unit tests in `tests/test_packaging.py`.
+- **Automated macOS DMG release workflow & docs:** Added `.github/workflows/macos-dmg.yml` (runs on `macos-latest` on GitHub Releases and `workflow_dispatch`) and documentation in `doc/macos-release.md` and `README.md`.
+
 ## [1.1.1] - 2026-12-06
 
 ### Fixed

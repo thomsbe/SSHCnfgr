@@ -38,6 +38,7 @@ from ..dedup import (
     find_duplicate_groups,
     resolve_hostnames_dns,
 )
+from ..i18n import tr
 from ..model import HostDatabase, HostEntry
 from ..store import save_database
 
@@ -73,7 +74,7 @@ class DuplicateReviewDialog(QDialog):
 
     def __init__(self, db: HostDatabase, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Dubletten pruefen & zusammenfuehren")
+        self.setWindowTitle(tr("gui.dedup.window_title"))
         self.resize(1120, 700)
         self.setMinimumSize(860, 540)
 
@@ -94,26 +95,20 @@ class DuplicateReviewDialog(QDialog):
         root = QVBoxLayout(self)
 
         top_bar = QHBoxLayout()
-        title = QLabel(
-            "Potentielle Dubletten (gleicher HostName / aufgeloeste IP + Port + User)",
-            self,
-        )
+        title = QLabel(tr("gui.dedup.title"), self)
         title_font = title.font()
         title_font.setBold(True)
         title.setFont(title_font)
 
-        self.include_inactive_cb = QCheckBox("Inaktive einschliessen", self)
+        self.include_inactive_cb = QCheckBox(tr("dedup.cb.include_inactive"), self)
         self.include_inactive_cb.toggled.connect(lambda _: self._refresh_groups(0))
 
-        self.btn_dns_check = QPushButton("Per DNS pruefen", self)
-        self.btn_dns_check.setToolTip(
-            "Loest Hostnamen einmalig per DNS auf (Name -> IP + PTR-Hinweis), "
-            "um versteckte Dubletten zwischen IP und Hostname zu finden."
-        )
+        self.btn_dns_check = QPushButton(tr("dedup.btn.dns_check"), self)
+        self.btn_dns_check.setToolTip(tr("gui.dedup.dns_tip"))
         self.btn_dns_check.clicked.connect(self.action_run_dns_check)
 
-        self.btn_dns_reset = QPushButton("Nur Exakt", self)
-        self.btn_dns_reset.setToolTip("DNS-Ergebnisse verwerfen und wieder nur exakt vergleichen")
+        self.btn_dns_reset = QPushButton(tr("dedup.btn.dns_reset"), self)
+        self.btn_dns_reset.setToolTip(tr("gui.dedup.dns_reset_tip"))
         self.btn_dns_reset.setEnabled(False)
         self.btn_dns_reset.clicked.connect(self.action_clear_dns)
 
@@ -129,18 +124,27 @@ class DuplicateReviewDialog(QDialog):
         left_widget = QWidget(splitter)
         left_layout = QVBoxLayout(left_widget)
 
-        self.groups_label = QLabel("Dubletten-Gruppen", left_widget)
+        self.groups_label = QLabel(tr("dedup.lbl.groups"), left_widget)
         left_layout.addWidget(self.groups_label)
 
         self.groups_table = QTableWidget(left_widget)
-        _setup_table(self.groups_table, ["Ziel", "Match", "Anzahl", "Aliase", "Konflikte"])
+        _setup_table(
+            self.groups_table,
+            [
+                tr("dedup.col.target"),
+                tr("dedup.col.match"),
+                tr("dedup.col.count"),
+                tr("dedup.col.aliases"),
+                tr("dedup.col.conflicts"),
+            ],
+        )
         self.groups_table.itemSelectionChanged.connect(self._on_group_selection_changed)
         left_layout.addWidget(self.groups_table, stretch=1)
 
         left_btns = QHBoxLayout()
-        self.btn_next = QPushButton("Naechste", left_widget)
+        self.btn_next = QPushButton(tr("dedup.btn.next"), left_widget)
         self.btn_next.clicked.connect(self.action_next_group)
-        self.btn_close = QPushButton("Schliessen", left_widget)
+        self.btn_close = QPushButton(tr("dedup.btn.close"), left_widget)
         self.btn_close.clicked.connect(self.accept)
         left_btns.addWidget(self.btn_next)
         left_btns.addStretch(1)
@@ -153,29 +157,29 @@ class DuplicateReviewDialog(QDialog):
         right_container = QWidget(right_scroll)
         right_layout = QVBoxLayout(right_container)
 
-        members_box = QGroupBox("Kandidaten in ausgewaehlter Gruppe", right_container)
+        members_box = QGroupBox(tr("dedup.lbl.members"), right_container)
         self.members_box = members_box
         members_layout = QVBoxLayout(members_box)
         self.members_table = QTableWidget(members_box)
         _setup_table(
             self.members_table,
             [
-                "Alias",
-                "HostName",
-                "DNS / IP",
-                "User",
-                "Port",
-                "Identity",
-                "Gruppen",
-                "Extra",
-                "Aktiv",
+                tr("dedup.col.alias"),
+                tr("dedup.col.hostname"),
+                tr("dedup.col.dns_ip"),
+                tr("dedup.col.user"),
+                tr("dedup.col.port"),
+                tr("dedup.col.identity"),
+                tr("dedup.col.groups"),
+                tr("dedup.col.extra"),
+                tr("dedup.col.active"),
             ],
         )
         self.members_table.setMinimumHeight(140)
         members_layout.addWidget(self.members_table)
         right_layout.addWidget(members_box)
 
-        merge_box = QGroupBox("Zusammenfuehren (Merge)", right_container)
+        merge_box = QGroupBox(tr("gui.dedup.box.merge"), right_container)
         merge_layout = QVBoxLayout(merge_box)
 
         base_form = QFormLayout()
@@ -183,26 +187,26 @@ class DuplicateReviewDialog(QDialog):
         self.primary_combo.currentIndexChanged.connect(self._on_primary_changed)
 
         self.target_name_input = QLineEdit(merge_box)
-        self.target_name_input.setPlaceholderText("Alias fuer zusammengefuehrten Host")
+        self.target_name_input.setPlaceholderText(tr("dedup.ph.target_alias"))
         self.target_name_input.textChanged.connect(self._update_preview)
 
         self.disposition_combo = QComboBox(merge_box)
-        self.disposition_combo.addItem("Deaktivieren (enabled=false, empfohlen)", "disable")
-        self.disposition_combo.addItem("Endgueltig loeschen", "delete")
+        self.disposition_combo.addItem(tr("dedup.opt.disable"), "disable")
+        self.disposition_combo.addItem(tr("dedup.opt.delete"), "delete")
         self.disposition_combo.currentIndexChanged.connect(self._update_preview)
 
-        base_form.addRow("Basis-Eintrag behalten:", self.primary_combo)
-        base_form.addRow("Ziel-Alias:", self.target_name_input)
-        base_form.addRow("Uebrige Dubletten:", self.disposition_combo)
+        base_form.addRow(tr("dedup.lbl.primary"), self.primary_combo)
+        base_form.addRow(tr("dedup.lbl.target_alias"), self.target_name_input)
+        base_form.addRow(tr("gui.dedup.lbl.remaining"), self.disposition_combo)
         merge_layout.addLayout(base_form)
 
-        conflicts_box = QGroupBox("Abweichende Felder (Konflikte)", merge_box)
+        conflicts_box = QGroupBox(tr("gui.dedup.box.conflicts"), merge_box)
         self.conflicts_layout = QFormLayout(conflicts_box)
         merge_layout.addWidget(conflicts_box)
 
         right_layout.addWidget(merge_box)
 
-        preview_box = QGroupBox("Vorschau", right_container)
+        preview_box = QGroupBox(tr("gui.dedup.box.preview"), right_container)
         preview_layout = QVBoxLayout(preview_box)
         self.preview_edit = QPlainTextEdit(preview_box)
         self.preview_edit.setReadOnly(True)
@@ -214,10 +218,10 @@ class DuplicateReviewDialog(QDialog):
         right_layout.addWidget(preview_box)
 
         merge_btns = QHBoxLayout()
-        self.btn_merge = QPushButton("Gruppe zusammenfuehren", right_container)
+        self.btn_merge = QPushButton(tr("dedup.btn.merge"), right_container)
         self.btn_merge.setDefault(True)
         self.btn_merge.clicked.connect(self.action_merge_current)
-        self.btn_skip = QPushButton("Ueberspringen", right_container)
+        self.btn_skip = QPushButton(tr("dedup.btn.skip"), right_container)
         self.btn_skip.clicked.connect(self.action_next_group)
         merge_btns.addWidget(self.btn_merge)
         merge_btns.addWidget(self.btn_skip)
@@ -264,13 +268,13 @@ class DuplicateReviewDialog(QDialog):
         include_inactive = self.include_inactive_cb.isChecked()
         hosts = [h for h in self.db.hosts if include_inactive or h.enabled]
         if not hosts:
-            self.status_label.setText("Keine Hosts zum Aufloesen vorhanden.")
+            self.status_label.setText(tr("dedup.status.no_hosts"))
             return
 
         self.btn_dns_check.setEnabled(False)
-        self.btn_dns_check.setText("DNS laeuft…")
+        self.btn_dns_check.setText(tr("dedup.btn.dns_running"))
         self.btn_dns_reset.setEnabled(False)
-        self.status_label.setText(f"Loese {len(hosts)} Host(s) per DNS auf…")
+        self.status_label.setText(tr("dedup.status.dns_running", count=len(hosts)))
 
         worker = _DnsResolveWorker(copy.deepcopy(hosts), parent=self)
         worker.result_ready.connect(self._on_dns_resolved)
@@ -281,7 +285,7 @@ class DuplicateReviewDialog(QDialog):
     def _on_dns_resolved(self, dns_map: object) -> None:
         self._dns_worker = None
         self.btn_dns_check.setEnabled(True)
-        self.btn_dns_check.setText("Per DNS neu pruefen")
+        self.btn_dns_check.setText(tr("dedup.btn.dns_recheck"))
         if isinstance(dns_map, DnsResolutionMap):
             self.apply_dns_map(dns_map)
 
@@ -292,17 +296,21 @@ class DuplicateReviewDialog(QDialog):
         self._refresh_groups(preferred_index=0)
         dns_groups = sum(1 for g in self._groups if g.match_source == "dns")
         self.status_label.setText(
-            f"DNS-Check fertig ({dns_map.summary()}) — "
-            f"{len(self._groups)} Gruppe(n) gesamt, davon {dns_groups} per DNS."
+            tr(
+                "dedup.status.dns_done",
+                summary=dns_map.summary(),
+                total=len(self._groups),
+                dns_groups=dns_groups,
+            )
         )
 
     def action_clear_dns(self) -> None:
         """Schaltet zurueck auf rein exakten HostName-Vergleich."""
         self._dns_map = None
         self.btn_dns_reset.setEnabled(False)
-        self.btn_dns_check.setText("Per DNS pruefen")
+        self.btn_dns_check.setText(tr("dedup.btn.dns_check"))
         self._refresh_groups(preferred_index=0)
-        self.status_label.setText("DNS-Ergebnisse ausgeblendet — nur exakter HostName-Vergleich.")
+        self.status_label.setText(tr("dedup.status.dns_cleared"))
 
     def _refresh_groups(self, preferred_index: int = 0) -> None:
         include_inactive = self.include_inactive_cb.isChecked()
@@ -311,8 +319,10 @@ class DuplicateReviewDialog(QDialog):
             include_inactive=include_inactive,
             dns_map=self._dns_map,
         )
-        mode_tag = " [inkl. DNS]" if self._dns_map is not None else ""
-        self.groups_label.setText(f"Dubletten-Gruppen ({len(self._groups)}){mode_tag}")
+        mode_tag = tr("dedup.mode_dns") if self._dns_map is not None else ""
+        self.groups_label.setText(
+            tr("dedup.lbl.groups_count", count=len(self._groups), mode=mode_tag)
+        )
 
         self.groups_table.blockSignals(True)
         try:
@@ -336,10 +346,7 @@ class DuplicateReviewDialog(QDialog):
 
         self._load_group_details(self._current_group())
         if not self._groups and self._dns_map is None:
-            self.status_label.setText(
-                "Keine exakten Dubletten gefunden. Tipp: 'Per DNS pruefen' findet auch "
-                "Name-vs-IP-Dubletten."
-            )
+            self.status_label.setText(tr("dedup.hint.no_exact_gui"))
 
     def _load_group_details(self, group: DuplicateGroup | None) -> None:
         self._loading_group = True
@@ -349,17 +356,22 @@ class DuplicateReviewDialog(QDialog):
             self._clear_conflicts_layout()
 
             if group is None:
-                self.members_box.setTitle("Kandidaten in ausgewaehlter Gruppe")
+                self.members_box.setTitle(tr("dedup.lbl.members"))
                 self.target_name_input.clear()
                 self.btn_merge.setEnabled(False)
-                self.conflicts_layout.addRow(QLabel("Keine Dubletten-Gruppe ausgewaehlt."))
+                self.conflicts_layout.addRow(QLabel(tr("dedup.hint.no_group")))
                 self.preview_edit.setPlainText("-")
                 return
 
             self.btn_merge.setEnabled(True)
             badge = f" — {group.match_badge}" if group.match_source == "dns" else ""
             self.members_box.setTitle(
-                f"Kandidaten fuer {group.label} ({len(group.hosts)} Eintraege{badge})"
+                tr(
+                    "dedup.lbl.members_for",
+                    label=group.label,
+                    count=len(group.hosts),
+                    badge=badge,
+                )
             )
 
             self.members_table.setRowCount(len(group.hosts))
@@ -400,10 +412,12 @@ class DuplicateReviewDialog(QDialog):
                 self.members_table.setItem(row, 6, QTableWidgetItem(", ".join(host.groups)))
                 self.members_table.setItem(row, 7, QTableWidgetItem(extra_summary))
                 self.members_table.setItem(
-                    row, 8, QTableWidgetItem("Ja" if host.enabled else "Nein")
+                    row,
+                    8,
+                    QTableWidgetItem(tr("common.yes") if host.enabled else tr("common.no")),
                 )
 
-                state_label = "aktiv" if host.enabled else "inaktiv"
+                state_label = tr("common.active") if host.enabled else tr("common.inactive")
                 self.primary_combo.addItem(f"{host.name} ({state_label})", host.id)
 
             default_primary = group.hosts[0]
@@ -414,10 +428,7 @@ class DuplicateReviewDialog(QDialog):
             defaults = default_conflict_choices(group, default_primary.id, conflicts)
 
             if not conflicts:
-                hint = QLabel(
-                    "Keine Feld-Konflikte: fehlende Felder, Gruppen, Tags und Extra-Optionen "
-                    "werden automatisch vereint."
-                )
+                hint = QLabel(tr("dedup.hint.no_conflicts"))
                 hint.setWordWrap(True)
                 self.conflicts_layout.addRow(hint)
             else:
@@ -426,7 +437,7 @@ class DuplicateReviewDialog(QDialog):
                     for opt in conflict.options:
                         combo.addItem(opt.display_label, opt.value)
                     if conflict.allow_empty:
-                        combo.addItem("(leer)", None)
+                        combo.addItem(tr("common.empty"), None)
 
                     default_val = defaults.get(conflict.field)
                     idx = combo.findData(default_val)
@@ -449,7 +460,9 @@ class DuplicateReviewDialog(QDialog):
         if 0 <= idx < len(self._groups):
             self._selected_index = idx
             self._load_group_details(self._groups[idx])
-            self.status_label.setText(f"Gruppe ausgewaehlt: {self._groups[idx].label}")
+            self.status_label.setText(
+                tr("dedup.status.group_selected", label=self._groups[idx].label)
+            )
 
     def _on_primary_changed(self) -> None:
         if self._loading_group:
@@ -475,7 +488,11 @@ class DuplicateReviewDialog(QDialog):
     def _format_preview(self, merged: HostEntry, group: DuplicateGroup) -> str:
         disposition = self._current_disposition()
         others = [h.name for h in group.hosts if h.id != merged.id]
-        action_text = "werden deaktiviert" if disposition == "disable" else "werden geloescht"
+        action_text = (
+            tr("dedup.preview.verb_disable")
+            if disposition == "disable"
+            else tr("dedup.preview.verb_delete")
+        )
         eff_user = merged.user or self.db.resolve_user(merged) or "-"
         eff_port = merged.port if merged.port is not None else self.db.resolve_port(merged)
         groups_str = ", ".join(merged.groups) if merged.groups else "-"
@@ -487,11 +504,12 @@ class DuplicateReviewDialog(QDialog):
         )
         return "\n".join(
             [
-                f"Host: {merged.name or '<leer>'}  ->  {eff_user}@{merged.host_name}:{eff_port}",
+                f"Host: {merged.name or tr('common.empty_tag')}  ->  "
+                f"{eff_user}@{merged.host_name}:{eff_port}",
                 f"Identity: {merged.identity or '-'} | IdentityFile: {merged.identity_file or '-'}",
-                f"Gruppen: {groups_str} | Tags: {tags_str}",
+                f"{tr('dedup.col.groups')}: {groups_str} | Tags: {tags_str}",
                 f"Extra: {extra_str}",
-                f"Uebrige ({action_text}): {', '.join(others)}",
+                tr("dedup.preview.remaining", action=action_text, others=", ".join(others)),
             ]
         )
 
@@ -523,12 +541,12 @@ class DuplicateReviewDialog(QDialog):
 
         text = self._format_preview(merged, group)
         if errors:
-            text += f"\n\nHinweis: {'; '.join(errors)}"
+            text += "\n\n" + tr("dedup.preview.note", errors="; ".join(errors))
         self.preview_edit.setPlainText(text)
 
     def action_next_group(self) -> None:
         if not self._groups:
-            self.status_label.setText("Keine weiteren Dubletten-Gruppen vorhanden.")
+            self.status_label.setText(tr("dedup.status.no_more_groups"))
             return
         current = self._selected_index if self._selected_index is not None else -1
         next_idx = (current + 1) % len(self._groups)
@@ -536,7 +554,14 @@ class DuplicateReviewDialog(QDialog):
         self.groups_table.selectRow(next_idx)
         group = self._groups[next_idx]
         self._load_group_details(group)
-        self.status_label.setText(f"Gruppe {next_idx + 1}/{len(self._groups)}: {group.label}")
+        self.status_label.setText(
+            tr(
+                "dedup.status.group_pos",
+                pos=next_idx + 1,
+                total=len(self._groups),
+                label=group.label,
+            )
+        )
 
     def action_merge_current(self) -> None:
         group = self._current_group()
@@ -555,22 +580,31 @@ class DuplicateReviewDialog(QDialog):
 
         candidate_db, merged, errors = apply_merge(self.db, plan)
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
 
         try:
             save_database(candidate_db)
         except OSError as exc:
-            QMessageBox.critical(self, "Speicherfehler", str(exc))
+            QMessageBox.critical(self, tr("gui.dlg.save_error"), str(exc))
             return
 
         self.db = candidate_db
         self.changed = True
 
         dup_count = len(group.hosts) - 1
-        verb = "deaktiviert" if disposition == "disable" else "geloescht"
+        verb = (
+            tr("dedup.status.verb_disabled")
+            if disposition == "disable"
+            else tr("dedup.status.verb_deleted")
+        )
         current_idx = self._selected_index or 0
         self._refresh_groups(preferred_index=current_idx)
         self.status_label.setText(
-            f"Zusammengefuehrt: {merged.name} ({dup_count} Dublette(n) {verb}, Backup erstellt)"
+            tr(
+                "dedup.status.merged",
+                name=merged.name,
+                count=dup_count,
+                verb=verb,
+            )
         )

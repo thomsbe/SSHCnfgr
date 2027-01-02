@@ -247,6 +247,13 @@ Verifikation:
 - Alias-Generator in `enrich.py` sowie GUI-Texte und `README.md` von `USER@kurzname` auf `USER.kurzname` (bzw. `USER.ip`) umgestellt und `@` in `_UNSAFE_ALIAS_RE` herausgefiltert, da OpenSSH `@` als Trenner fuer `User@Host` interpretiert und `Match originalhost`-Regeln sonst nicht greifen.
 - Rueckwaertskompatibilitaet gewahrt: bestehende `user@host`-Eintraege bleiben ladbar und lassen sich per Sammel-Aktion („Aliase generieren“) direkt migrieren.
 
+### 8.4 Dual-Language DE/EN & Privacy Policy (erledigt 2027-01-02)
+
+- Zentrales `src/sshcnfgr/i18n.py` + `src/sshcnfgr/locales/` (DE/EN ohne externe Abhaengigkeiten, PyInstaller-kompatibel) mit plattformuebergreifender `auto`-Spracherkennung (Linux Env-Vars, Windows Win32 `GetUserDefaultUILanguage`/`GetUserDefaultLocaleName`, macOS CoreFoundation `CFLocaleCopyPreferredLanguages`).
+- Sprachpraeferenz (`auto` / `de` / `en`) in `[ui].language` von `~/.ssh/sshcnfgr.toml` persistiert; umschaltbar live im Qt6-GUI-Menue (`Sprache` / `Language`), per `Ctrl+L` in der TUI sowie per `--lang` / `SSHCNFGR_LANG`.
+- Generierte OpenSSH-Config-Kommentare neutral auf Englisch (`# === Group: ... ===`, `# === Ungrouped ===`, `# === Group Defaults (Match) ===`).
+- Oeffentliche Datenschutzerklaerungen (`PRIVACY.md` EN und `doc/PRIVACY.de.md` DE) angelegt und Winget-Manifest-Generator auf Schema `1.28.0` + `PrivacyUrl` aktualisiert.
+
 ### 8.4 macOS App-Bundle & DMG-Installer (v1.1.2, erledigt 2026-12-28)
 
 - `packaging/macos/`: `generate_icons.py` (SVG -> 256px PNG + Multi-Resolution PNG-in-ICNS via PySide6), `entry.py` (GUI-Start bei Doppelklick auf `SSHCnfgr.app`, CLI/TUI mit Argumenten oder Symlink `sshcnfgr`), `sshcnfgr.spec`, `entitlements.plist` (fuer optionales Developer-ID-Signing) und `build_macos.sh` (PyInstaller `.app`, Ad-hoc-Signatur-Verifikation, komprimiertes Drag-and-Drop-DMG inkl. `Applications`-Symlink, Read-Only-Mount-Smoke-Test und SHA256SUMS).

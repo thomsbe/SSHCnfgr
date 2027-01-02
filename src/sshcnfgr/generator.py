@@ -99,7 +99,7 @@ def render_group_match_block(
     if not option_lines:
         return None
 
-    header_comment = f"# Gruppe: {group.name}"
+    header_comment = f"# Group: {group.name}"
     if group.description:
         header_comment += f" ({group.description})"
 
@@ -140,12 +140,12 @@ def generate_config(
         section_blocks: list[str] = []
         if has_named_groups:
             if group is not None:
-                title = f"# === Gruppe: {group.name} ==="
+                title = f"# === Group: {group.name} ==="
                 if group.description:
-                    title = f"# === Gruppe: {group.name} ({group.description}) ==="
+                    title = f"# === Group: {group.name} ({group.description}) ==="
                 section_blocks.append(title)
             else:
-                section_blocks.append("# === Ohne Gruppe ===")
+                section_blocks.append("# === Ungrouped ===")
 
         for host in members:
             section_blocks.append(
@@ -171,7 +171,7 @@ def generate_config(
             if rendered_match:
                 match_blocks.append(rendered_match)
         if match_blocks:
-            blocks.append(f"# === Gruppen-Defaults (Match) ===\n{match_blocks[0]}")
+            blocks.append(f"# === Group Defaults (Match) ===\n{match_blocks[0]}")
             blocks.extend(match_blocks[1:])
 
     # OpenSSH verwendet pro Parameter den ersten gefundenen Wert, daher gehoeren

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import click
@@ -7,6 +8,7 @@ from loguru import logger
 
 from . import __version__
 from .generator import write_generated_config
+from .i18n import init_language, tr
 from .identities import discover_ssh_identities, merge_discovered_identities
 from .importer import import_ssh_config
 from .logging_conf import configure_logging
@@ -14,20 +16,40 @@ from .paths import DB_PATH, GENERATED_CONFIG_PATH
 from .store import load_database, save_database
 
 
+def _detect_cli_lang_override(argv: list[str]) -> str | None:
+    """Liest ein fruehes --lang Argument aus argv, damit auch --help lokalisiert ist."""
+    for idx, token in enumerate(argv):
+        if token == "--lang" and idx + 1 < len(argv):
+            return argv[idx + 1]
+        if token.startswith("--lang="):
+            return token.split("=", 1)[1]
+    return None
+
+
+init_language(_detect_cli_lang_override(sys.argv[1:]))
+
+
 @click.group(
     invoke_without_command=True,
-    help="SSHCnfgr: SSH-Hosts per TOML (~/.ssh/sshcnfgr.toml) mit TUI, GUI und CLI verwalten",
+    help=tr("cli.help_root"),
 )
 @click.version_option(__version__, prog_name="sshcnfgr")
-@click.option("--verbose", is_flag=True, help="Debug-Logging aktivieren")
+@click.option("--verbose", is_flag=True, help=tr("cli.opt_verbose"))
 @click.option(
     "--log-file",
     type=click.Path(path_type=Path, dir_okay=False, file_okay=True),
     default=None,
-    help="Optionaler Pfad fuer eine Logdatei (Standard: keine Logdatei)",
+    help=tr("cli.opt_log_file"),
+)
+@click.option(
+    "--lang",
+    type=click.Choice(["auto", "de", "en"], case_sensitive=False),
+    default=None,
+    help=tr("cli.opt_lang"),
 )
 @click.pass_context
-def cli(ctx: click.Context, verbose: bool, log_file: Path | None) -> None:
+def cli(ctx: click.Context, verbose: bool, log_file: Path | None, lang: str | None) -> None:
+    init_language(lang)
     launching_tui = ctx.invoked_subcommand in (None, "tui")
     # Im TUI-Modus kein stderr-Logging aktivieren, damit das Terminal-Layout sauber bleibt.
     configure_logging(verbose=verbose, console=not launching_tui, log_file=log_file)
@@ -38,7 +60,7 @@ def cli(ctx: click.Context, verbose: bool, log_file: Path | None) -> None:
         run_tui()
 
 
-@cli.command("tui", help="Starte die Textual TUI")
+@cli.command("tui", help=tr("cli.cmd_tui"))
 def tui_command() -> None:
     # Lazy import, damit reine CLI-Kommandos nicht die Textual-Importzeit zahlen.
     from .tui import run_tui
@@ -47,7 +69,7 @@ def tui_command() -> None:
     run_tui()
 
 
-@cli.command("gui", help="Starte die optionale Qt6 Desktop-GUI (Windows/macOS/Linux)")
+@cli.command("gui", help=tr("cli.cmd_gui"))
 def gui_command() -> None:
     # Lazy import, damit PySide6 nur bei installiertem [qt]-Extra geladen wird.
     try:
@@ -55,15 +77,13 @@ def gui_command() -> None:
 
         from .gui import run_gui
     except ImportError as exc:
-        raise click.ClickException(
-            "Qt6-GUI benoetigt PySide6-Essentials. Installiere mit: uv sync --extra qt"
-        ) from exc
+        raise click.ClickException(tr("cli.err_no_pyside")) from exc
 
     logger.info("Qt6-GUI wird gestartet")
     run_gui()
 
 
-@cli.command("import", help="Importiere eine bestehende SSH-Config in die TOML-Datenbank")
+@cli.command("import", help=tr("cli.cmd_import"))
 @click.option(
     "--source",
     type=click.Path(path_type=Path, exists=True, dir_okay=False, file_okay=True),
@@ -76,7 +96,7 @@ def import_command(source: Path) -> None:
     if errors:
         for err in errors:
             logger.error(err)
-        raise click.ClickException("Import erzeugt ungueltige Daten")
+        raise click.ClickException(tr("cli.err_import_invalid"))
 
     save_database(db, DB_PATH)
 
@@ -84,10 +104,10 @@ def import_command(source: Path) -> None:
     for warning in report.warnings:
         logger.warning(warning)
 
-    click.echo(f"Import ok: {report.summary()}")
+    click.echo(tr("cli.import_ok", summary=report.summary()))
 
 
-@cli.command("generate", help="Generiere eine OpenSSH-Config aus der TOML-Datenbank")
+@cli.command("generate", help=tr("cli.cmd_generate"))
 @click.option(
     "--output",
     type=click.Path(path_type=Path, dir_okay=False, file_okay=True),
@@ -100,19 +120,19 @@ def generate_command(output: Path) -> None:
     if errors:
         for err in errors:
             logger.error(err)
-        raise click.ClickException("Datenbank ist ungueltig, Generierung abgebrochen")
+        raise click.ClickException(tr("cli.err_db_invalid"))
 
     target = write_generated_config(db, output=output)
     logger.info("Config generiert: {}", target)
-    click.echo(f"Generiert: {target}")
+    click.echo(tr("cli.generate_ok", target=target))
 
 
-@cli.group("identities", help="Identities verwalten")
+@cli.group("identities", help=tr("cli.cmd_identities"))
 def identities_group() -> None:
     pass
 
 
-@identities_group.command("scan", help="Lese Identities direkt aus ~/.ssh ein")
+@identities_group.command("scan", help=tr("cli.cmd_identities_scan"))
 @click.option(
     "--ssh-dir",
     type=click.Path(path_type=Path, exists=True, file_okay=False, dir_okay=True),
@@ -130,14 +150,16 @@ def identities_scan_command(ssh_dir: Path) -> None:
         created,
         updated,
     )
-    click.echo(f"Scan ok: discovered={len(discovered)} created={created} updated={updated}")
+    click.echo(
+        tr("cli.scan_ok", discovered=len(discovered), created=created, updated=updated)
+    )
 
 
-@identities_group.command("list", help="Liste bekannte Identities")
+@identities_group.command("list", help=tr("cli.cmd_identities_list"))
 def identities_list_command() -> None:
     db = load_database()
     if not db.identities:
-        click.echo("Keine Identities vorhanden")
+        click.echo(tr("cli.no_identities"))
         return
 
     for identity in db.sorted_identities():
@@ -147,12 +169,12 @@ def identities_list_command() -> None:
         )
 
 
-@cli.group("groups", help="Gruppen verwalten")
+@cli.group("groups", help=tr("cli.cmd_groups"))
 def groups_group() -> None:
     pass
 
 
-@groups_group.command("set-identity", help="Setze eine Identity fuer eine Gruppe")
+@groups_group.command("set-identity", help=tr("cli.cmd_groups_set_identity"))
 @click.argument("group_name")
 @click.argument("identity_name")
 def groups_set_identity_command(group_name: str, identity_name: str) -> None:
@@ -160,7 +182,7 @@ def groups_set_identity_command(group_name: str, identity_name: str) -> None:
 
     identity = db.get_identity_by_name(identity_name)
     if identity is None:
-        raise click.ClickException(f"Identity nicht gefunden: {identity_name}")
+        raise click.ClickException(tr("cli.err_identity_not_found", name=identity_name))
 
     group = db.get_group_by_name(group_name)
     if group is None:
@@ -175,7 +197,7 @@ def groups_set_identity_command(group_name: str, identity_name: str) -> None:
         raise click.ClickException("; ".join(errors))
 
     save_database(db, DB_PATH)
-    click.echo(f"Group '{group.name}' nutzt jetzt Identity '{identity.name}'")
+    click.echo(tr("cli.group_identity_set", group=group.name, identity=identity.name))
 
 
 if __name__ == "__main__":

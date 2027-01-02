@@ -204,8 +204,10 @@ class DedupTests(unittest.TestCase):
             disposition="disable",
         )
 
+        from sshcnfgr.i18n import tr
+
         _, _, errors = apply_merge(db, plan)
-        self.assertTrue(any("doppelt vorhanden" in err for err in errors))
+        self.assertIn(tr("val.db.host_duplicate", name="web-prod-1"), errors)
 
     def test_resolve_hostnames_dns_and_match_name_against_ip(self) -> None:
         db = HostDatabase(

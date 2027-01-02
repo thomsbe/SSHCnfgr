@@ -66,6 +66,10 @@ def run_gui() -> None:
     """
     _configure_windows_app_id()
 
+    from ..i18n import get_language
+
+    get_language()
+
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
 

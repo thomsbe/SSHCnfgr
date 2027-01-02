@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import Literal
 
+from .i18n import tr
 from .model import HostDatabase, HostEntry
 
 MergeDisposition = Literal["disable", "delete"]
@@ -51,17 +52,17 @@ class DnsResolutionMap:
 
         ips = sorted(self.ips_by_host.get(norm, set()))
         if not ips:
-            return "(nicht aufloesbar)" if norm in self.unresolved else ""
+            return tr("dedup.unresolved") if norm in self.unresolved else ""
         if len(ips) <= 2:
             return ", ".join(ips)
         return f"{ips[0]}, {ips[1]} (+{len(ips) - 2})"
 
     def summary(self) -> str:
-        parts = [f"{self.resolved_count} aufgeloest"]
+        parts = [tr("dedup.summary_resolved", count=self.resolved_count)]
         if self.unresolved:
-            parts.append(f"{len(self.unresolved)} nicht aufloesbar")
+            parts.append(tr("dedup.summary_unresolved", count=len(self.unresolved)))
         if self.ptr_count:
-            parts.append(f"{self.ptr_count} PTR-Hinweise")
+            parts.append(tr("dedup.summary_ptr", count=self.ptr_count))
         return ", ".join(parts)
 
 
@@ -185,7 +186,7 @@ class ConflictOption:
 
     @property
     def display_label(self) -> str:
-        value_text = self.value if self.value is not None else "(leer)"
+        value_text = self.value if self.value is not None else tr("common.empty")
         if self.sources:
             return f"{value_text}  [{', '.join(self.sources)}]"
         return value_text
@@ -232,7 +233,7 @@ class DuplicateGroup:
                     preview += f" (+{len(self.matched_ips) - 2})"
                 return f"DNS ({preview})"
             return "DNS"
-        return "Exakt"
+        return tr("dedup.badge_exact")
 
     @property
     def aliases(self) -> list[str]:
@@ -603,7 +604,7 @@ def build_merged_host(
     """Erstellt den zusammengefuehrten Host auf Basis des Primary-Hosts und der Konfliktwahlen."""
     primary = group.get_host_by_id(primary_host_id)
     if primary is None:
-        raise ValueError(f"Primary-Host '{primary_host_id}' ist nicht in der Gruppe enthalten")
+        raise ValueError(tr("dedup.err_primary_not_in_group", host_id=primary_host_id))
 
     resolved = resolved_fields or {}
     ordered = _ordered_hosts(group, primary)
@@ -677,7 +678,7 @@ def apply_merge(
 
     primary_in_db = candidate_db.get_by_id(plan.primary_host_id)
     if primary_in_db is None:
-        return candidate_db, HostEntry(), ["Primary-Host nicht in der Datenbank gefunden"]
+        return candidate_db, HostEntry(), [tr("dedup.err_primary_not_in_db")]
 
     merged = build_merged_host(
         group=plan.group,
@@ -697,7 +698,9 @@ def apply_merge(
             if host.id in duplicate_ids:
                 host.enabled = False
     else:
-        return candidate_db, merged, [f"Unbekannte Merge-Aktion: {plan.disposition}"]
+        return candidate_db, merged, [
+            tr("dedup.err_unknown_disposition", disposition=plan.disposition)
+        ]
 
     candidate_db.ensure_groups(merged.groups)
     errors = candidate_db.validate()

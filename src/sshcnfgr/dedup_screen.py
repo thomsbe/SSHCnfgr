@@ -31,6 +31,7 @@ from .dedup import (
     find_duplicate_groups,
     resolve_hostnames_dns,
 )
+from .i18n import tr
 from .model import HostDatabase, HostEntry
 from .store import save_database
 
@@ -41,10 +42,10 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
     """Dedizierte TUI-Ansicht zum Finden und interaktiven Zusammenfuehren von Host-Dubletten."""
 
     BINDINGS = [
-        ("escape", "close", "Zurueck"),
-        ("ctrl+m", "merge_current", "Zusammenfuehren"),
-        ("ctrl+r", "run_dns_check", "DNS-Check"),
-        ("n", "next_group", "Naechste"),
+        ("escape", "close", "Back"),
+        ("ctrl+m", "merge_current", "Merge"),
+        ("ctrl+r", "run_dns_check", "DNS Check"),
+        ("n", "next_group", "Next"),
     ]
 
     def __init__(self, db: HostDatabase) -> None:
@@ -62,85 +63,94 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         with Horizontal(id="dedup_toolbar"):
-            yield Label(
-                "Potentielle Dubletten (HostName / DNS-IP + Port + User)",
-                id="dedup_title",
-            )
+            yield Label(tr("dedup.title"), id="dedup_title")
             yield Checkbox(
-                "Inaktive einschliessen",
+                tr("dedup.cb.include_inactive"),
                 value=False,
                 id="dedup_include_inactive",
             )
-            yield Button("Per DNS pruefen", id="btn_dedup_dns", variant="primary")
-            yield Button("Nur Exakt", id="btn_dedup_dns_reset", disabled=True)
+            yield Button(tr("dedup.btn.dns_check"), id="btn_dedup_dns", variant="primary")
+            yield Button(tr("dedup.btn.dns_reset"), id="btn_dedup_dns_reset", disabled=True)
         with Horizontal(id="dedup_body"):
             with Vertical(id="dedup_left"):
-                yield Label("Dubletten-Gruppen", id="dedup_groups_label")
+                yield Label(tr("dedup.lbl.groups"), id="dedup_groups_label")
                 yield DataTable(id="dedup_groups_table", cursor_type="row")
                 with Horizontal(id="dedup_left_actions"):
-                    yield Button("Zurueck (Esc)", id="btn_dedup_close")
-                    yield Button("Naechste", id="btn_dedup_next")
+                    yield Button(tr("dedup.btn.back_esc"), id="btn_dedup_close")
+                    yield Button(tr("dedup.btn.next"), id="btn_dedup_next")
             with VerticalScroll(id="dedup_right"):
-                yield Label("Kandidaten in ausgewaehlter Gruppe", id="dedup_members_label")
+                yield Label(tr("dedup.lbl.members"), id="dedup_members_label")
                 yield DataTable(id="dedup_members_table", cursor_type="row")
 
-                yield Label("Basis-Eintrag behalten:")
+                yield Label(tr("dedup.lbl.primary"))
                 yield Select(
                     [],
-                    prompt="Keine Gruppe ausgewaehlt",
+                    prompt=tr("dedup.ph.no_group"),
                     id="dedup_primary_select",
                     allow_blank=True,
                 )
 
-                yield Label("Ziel-Alias:")
+                yield Label(tr("dedup.lbl.target_alias"))
                 yield Input(
-                    placeholder="Alias fuer zusammengefuehrten Host",
+                    placeholder=tr("dedup.ph.target_alias"),
                     id="dedup_target_name",
                 )
 
-                yield Label("Abweichende Felder (Konflikte):", id="dedup_conflicts_label")
+                yield Label(tr("dedup.lbl.conflicts"), id="dedup_conflicts_label")
                 yield Vertical(id="dedup_conflicts_container")
 
-                yield Label("Uebrige Dubletten behandeln als:")
+                yield Label(tr("dedup.lbl.disposition"))
                 yield Select(
                     [
-                        ("Deaktivieren (enabled=false, empfohlen)", "disable"),
-                        ("Endgueltig loeschen", "delete"),
+                        (tr("dedup.opt.disable"), "disable"),
+                        (tr("dedup.opt.delete"), "delete"),
                     ],
                     value="disable",
                     allow_blank=False,
                     id="dedup_disposition",
                 )
 
-                yield Label("Vorschau:")
+                yield Label(tr("dedup.lbl.preview"))
                 yield Static("", id="dedup_preview")
 
                 with Horizontal(id="dedup_merge_actions"):
                     yield Button(
-                        "Gruppe zusammenfuehren",
+                        tr("dedup.btn.merge"),
                         id="btn_dedup_merge",
                         variant="success",
                     )
-                    yield Button("Ueberspringen", id="btn_dedup_skip")
+                    yield Button(tr("dedup.btn.skip"), id="btn_dedup_skip")
 
                 yield Static("", id="dedup_status")
         yield Footer()
 
     async def on_mount(self) -> None:
+        self._bindings.bind("escape", "close", description=tr("dedup.bind.close"))
+        self._bindings.bind("ctrl+m", "merge_current", description=tr("dedup.bind.merge"))
+        self._bindings.bind("ctrl+r", "run_dns_check", description=tr("dedup.bind.dns"))
+        self._bindings.bind("n", "next_group", description=tr("dedup.bind.next"))
+        self.refresh_bindings()
+
         groups_table = self.query_one("#dedup_groups_table", DataTable)
-        groups_table.add_columns("Ziel", "Match", "Anzahl", "Aliase", "Konflikte")
+        groups_table.add_columns(
+            tr("dedup.col.target"),
+            tr("dedup.col.match"),
+            tr("dedup.col.count"),
+            tr("dedup.col.aliases"),
+            tr("dedup.col.conflicts"),
+        )
 
         members_table = self.query_one("#dedup_members_table", DataTable)
         members_table.add_columns(
-            "Alias",
-            "HostName",
-            "DNS / IP",
-            "User",
-            "Port",
-            "Identity",
-            "Groups",
-            "Extra",
-            "Aktiv",
+            tr("dedup.col.alias"),
+            tr("dedup.col.hostname"),
+            tr("dedup.col.dns_ip"),
+            tr("dedup.col.user"),
+            tr("dedup.col.port"),
+            tr("dedup.col.identity"),
+            tr("dedup.col.groups"),
+            tr("dedup.col.extra"),
+            tr("dedup.col.active"),
         )
 
         await self._refresh_groups()
@@ -161,9 +171,9 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
             include_inactive=self._include_inactive,
             dns_map=self._dns_map,
         )
-        mode_tag = " [inkl. DNS]" if self._dns_map is not None else ""
+        mode_tag = tr("dedup.mode_dns") if self._dns_map is not None else ""
         self.query_one("#dedup_groups_label", Label).update(
-            f"Dubletten-Gruppen ({len(self._groups)}){mode_tag}"
+            tr("dedup.lbl.groups_count", count=len(self._groups), mode=mode_tag)
         )
 
         groups_table = self.query_one("#dedup_groups_table", DataTable)
@@ -185,9 +195,7 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
             self._selected_index = None
             await self._load_group_details(None)
             if self._dns_map is None:
-                self._set_status(
-                    "Keine exakten Dubletten gefunden. Tipp: 'Per DNS pruefen' (Ctrl+R)."
-                )
+                self._set_status(tr("dedup.hint.no_exact_tui"))
             return
 
         target_index = min(max(preferred_index, 0), len(self._groups) - 1)
@@ -211,21 +219,24 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
             self._current_conflicts = []
 
             if group is None:
-                self.query_one("#dedup_members_label", Label).update(
-                    "Kandidaten in ausgewaehlter Gruppe"
-                )
+                self.query_one("#dedup_members_label", Label).update(tr("dedup.lbl.members"))
                 primary_select.set_options([])
                 target_name_input.value = ""
                 merge_button.disabled = True
                 await conflicts_container.mount(
-                    Static("Keine Dubletten-Gruppe ausgewaehlt.", classes="dedup-hint")
+                    Static(tr("dedup.hint.no_group"), classes="dedup-hint")
                 )
                 self.query_one("#dedup_preview", Static).update("-")
                 return
 
             merge_button.disabled = False
             self.query_one("#dedup_members_label", Label).update(
-                f"Kandidaten fuer {group.label} ({len(group.hosts)} Eintraege)"
+                tr(
+                    "dedup.lbl.members_for",
+                    label=group.label,
+                    count=len(group.hosts),
+                    badge="",
+                )
             )
 
             for host in group.hosts:
@@ -253,12 +264,16 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
                     identity_display,
                     ",".join(host.groups),
                     extra_summary,
-                    "yes" if host.enabled else "no",
+                    tr("common.yes") if host.enabled else tr("common.no"),
                     key=host.id,
                 )
 
             primary_options = [
-                (f"{host.name} ({'aktiv' if host.enabled else 'inaktiv'})", host.id)
+                (
+                    f"{host.name} ("
+                    f"{tr('common.active') if host.enabled else tr('common.inactive')})",
+                    host.id,
+                )
                 for host in group.hosts
             ]
             default_primary = group.hosts[0]
@@ -272,11 +287,7 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
 
             if not conflicts:
                 await conflicts_container.mount(
-                    Static(
-                        "Keine Feld-Konflikte: fehlende Felder, Gruppen, Tags und "
-                        "Extra-Optionen werden automatisch vereint.",
-                        classes="dedup-hint",
-                    )
+                    Static(tr("dedup.hint.no_conflicts"), classes="dedup-hint")
                 )
             else:
                 for conflict in conflicts:
@@ -286,7 +297,7 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
                         if opt.value is not None
                     ]
                     if conflict.allow_empty:
-                        options.append(("(leer)", EMPTY_OPTION_VALUE))
+                        options.append((tr("common.empty"), EMPTY_OPTION_VALUE))
 
                     default_value = defaults.get(conflict.field)
                     initial = default_value if default_value is not None else EMPTY_OPTION_VALUE
@@ -327,7 +338,11 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
     def _format_host_preview(self, merged: HostEntry, group: DuplicateGroup) -> str:
         disposition = self._current_disposition()
         others = [h.name for h in group.hosts if h.id != merged.id]
-        action_text = "werden deaktiviert" if disposition == "disable" else "werden geloescht"
+        action_text = (
+            tr("dedup.preview.verb_disable")
+            if disposition == "disable"
+            else tr("dedup.preview.verb_delete")
+        )
 
         eff_user = merged.user or self._db.resolve_user(merged) or "-"
         eff_port = merged.port if merged.port is not None else self._db.resolve_port(merged)
@@ -340,11 +355,12 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
         )
 
         lines = [
-            f"Host: {merged.name or '<leer>'}  ->  {eff_user}@{merged.host_name}:{eff_port}",
+            f"Host: {merged.name or tr('common.empty_tag')}  ->  "
+            f"{eff_user}@{merged.host_name}:{eff_port}",
             f"Identity: {merged.identity or '-'} | IdentityFile: {merged.identity_file or '-'}",
-            f"Groups: {groups_str} | Tags: {tags_str}",
+            f"{tr('dedup.col.groups')}: {groups_str} | Tags: {tags_str}",
             f"Extra: {extra_str}",
-            f"Uebrige ({action_text}): {', '.join(others)}",
+            tr("dedup.preview.remaining", action=action_text, others=", ".join(others)),
         ]
         return "\n".join(lines)
 
@@ -376,7 +392,7 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
 
         text = self._format_host_preview(merged, group)
         if errors:
-            text += f"\nHinweis: {'; '.join(errors)}"
+            text += "\n" + tr("dedup.preview.note", errors="; ".join(errors))
         preview.update(text)
 
     async def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
@@ -392,7 +408,7 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
         if 0 <= idx < len(self._groups):
             self._selected_index = idx
             await self._load_group_details(self._groups[idx])
-            self._set_status(f"Gruppe ausgewaehlt: {self._groups[idx].label}")
+            self._set_status(tr("dedup.status.group_selected", label=self._groups[idx].label))
 
     async def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
         if event.checkbox.id != "dedup_include_inactive":
@@ -434,16 +450,15 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
             await self.action_clear_dns()
 
     async def action_run_dns_check(self) -> None:
-        """Loest Hostnamen explizit auf Nutzeraktion per DNS auf (non-blocking)."""
         hosts = [h for h in self._db.hosts if self._include_inactive or h.enabled]
         if not hosts:
-            self._set_status("Keine Hosts zum Aufloesen vorhanden.")
+            self._set_status(tr("dedup.status.no_hosts"))
             return
 
         dns_btn = self.query_one("#btn_dedup_dns", Button)
         reset_btn = self.query_one("#btn_dedup_dns_reset", Button)
         dns_btn.disabled = True
-        self._set_status(f"Loese {len(hosts)} Host(s) per DNS auf…")
+        self._set_status(tr("dedup.status.dns_running", count=len(hosts)))
         try:
             dns_map = await asyncio.to_thread(resolve_hostnames_dns, copy.deepcopy(hosts))
         finally:
@@ -454,22 +469,26 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
         await self._refresh_groups(preferred_index=0)
         dns_groups = sum(1 for g in self._groups if g.match_source == "dns")
         self._set_status(
-            f"DNS-Check fertig ({dns_map.summary()}) — "
-            f"{len(self._groups)} Gruppe(n) gesamt, davon {dns_groups} per DNS."
+            tr(
+                "dedup.status.dns_done",
+                summary=dns_map.summary(),
+                total=len(self._groups),
+                dns_groups=dns_groups,
+            )
         )
 
     async def action_clear_dns(self) -> None:
         self._dns_map = None
         self.query_one("#btn_dedup_dns_reset", Button).disabled = True
         await self._refresh_groups(preferred_index=0)
-        self._set_status("DNS-Ergebnisse ausgeblendet — nur exakter HostName-Vergleich.")
+        self._set_status(tr("dedup.status.dns_cleared"))
 
     def action_close(self) -> None:
         self.dismiss(self._db if self._changed else None)
 
     async def action_next_group(self) -> None:
         if not self._groups:
-            self._set_status("Keine weiteren Dubletten-Gruppen vorhanden.")
+            self._set_status(tr("dedup.status.no_more_groups"))
             return
 
         current = self._selected_index if self._selected_index is not None else -1
@@ -478,13 +497,20 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
         self.query_one("#dedup_groups_table", DataTable).move_cursor(row=next_idx)
         group = self._groups[next_idx]
         await self._load_group_details(group)
-        self._set_status(f"Gruppe {next_idx + 1}/{len(self._groups)}: {group.label}")
+        self._set_status(
+            tr(
+                "dedup.status.group_pos",
+                pos=next_idx + 1,
+                total=len(self._groups),
+                label=group.label,
+            )
+        )
 
     async def action_merge_current(self) -> None:
         group = self._current_group()
         primary_id = self._current_primary_id()
         if group is None or primary_id is None:
-            self._set_status("Keine Dubletten-Gruppe ausgewaehlt.")
+            self._set_status(tr("dedup.hint.no_group"))
             return
 
         target_name = self.query_one("#dedup_target_name", Input).value.strip()
@@ -499,23 +525,31 @@ class DuplicateReviewScreen(Screen[HostDatabase | None]):
 
         candidate_db, merged, errors = apply_merge(self._db, plan)
         if errors:
-            self._set_status(f"Fehler: {'; '.join(errors)}")
+            self._set_status(tr("dedup.status.error", errors="; ".join(errors)))
             return
 
         try:
             save_database(candidate_db)
         except OSError as exc:
-            self._set_status(f"Speicherfehler: {exc}")
+            self._set_status(tr("dedup.status.save_error", err=exc))
             return
 
         self._db = candidate_db
         self._changed = True
 
         duplicate_count = len(group.hosts) - 1
-        verb = "deaktiviert" if disposition == "disable" else "geloescht"
+        verb = (
+            tr("dedup.status.verb_disabled")
+            if disposition == "disable"
+            else tr("dedup.status.verb_deleted")
+        )
         current_idx = self._selected_index or 0
         await self._refresh_groups(preferred_index=current_idx)
         self._set_status(
-            f"Zusammengefuehrt: {merged.name} ({duplicate_count} Dublette(n) {verb}, "
-            f"Backup erstellt)"
+            tr(
+                "dedup.status.merged",
+                name=merged.name,
+                count=duplicate_count,
+                verb=verb,
+            )
         )

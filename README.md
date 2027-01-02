@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/thomsbe/SSHCnfgr/blob/main/LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](https://www.python.org/)
-[![Version: 1.1.2](https://img.shields.io/badge/Version-1.1.2-brightgreen.svg)](https://pypi.org/project/sshcnfgr/)
+[![Version: 1.1.4](https://img.shields.io/badge/Version-1.1.4-brightgreen.svg)](https://pypi.org/project/sshcnfgr/)
 
 **SSHCnfgr** verwaltet deine OpenSSH-Hosts, Gruppen und Identities über eine einzige, saubere TOML-Datei (`~/.ssh/sshcnfgr.toml`) — per **Textual-TUI**, optionaler **Qt6-Desktop-GUI** (Wayland/X11/macOS/Windows) oder **Click-CLI**.
 
@@ -16,7 +16,7 @@
 - **DNS-Anreicherung (FQDN + IP) & Alias-Generator (`USER.kurzname`):** Ergänzt auf Knopfdruck (einzeln oder als Sammel-Aktion) Kurznamen um Domain-FQDN + IP (und prüft reine IPs per FCrDNS), speichert FQDN und IP sauber gemeinsam in `sshcnfgr.toml` sowie als `# IP:`-Kommentar (verlustfreier Roundtrip mit `import`/`generate`) und benennt Einträge per Klick konsistent nach `USER.kurzname` um — OpenSSH- und `Match originalhost`-kompatibel (ohne `@`), ideal für die VS-Code-Remote-SSH-Liste.
 - **Gruppen-Reihenfolge (Drag & Drop) & `Match originalhost`-Regeln:** Sortiere Gruppen in der Qt6-GUI frei per Drag & Drop — `config.generated` (und damit auch **VS Code Remote-SSH**) listet Hosts nach ihrer ersten Gruppe in genau dieser Reihenfolge. Gruppen-Defaults (`Identity`, `User`, `Port`, `ProxyJump`, `IdentitiesOnly`, …) werden als saubere OpenSSH-`Match originalhost`-Blöcke erzeugt.
 - **Mehrfachauswahl & Sammel-Aktionen (Qt6-GUI):** Mehrere Hosts per `Ctrl+Klick`, `Shift+Klick` oder `Ctrl+A` (auch nach Live-Suche!) markieren und per Sammel-Aktionen-Leiste oder Rechtsklick in einem Rutsch einer Gruppe zuweisen, als 1. Gruppe setzen, aktivieren/deaktivieren oder löschen.
-- **TUI, Qt6-GUI & CLI:** Im Terminal mit Textual, auf dem Desktop optional mit PySide6/Qt6 (Live-Suche, Gruppen-/Identity-Tabs, `extra_options`-Editor, Config-Vorschau) oder skriptbar über die CLI.
+- **TUI, Qt6-GUI & CLI (Deutsch / Englisch):** Im Terminal mit Textual, auf dem Desktop optional mit PySide6/Qt6 (Live-Suche, Gruppen-/Identity-Tabs, `extra_options`-Editor, Config-Vorschau, Live-Sprachumschaltung) oder skriptbar über die CLI — erkennt die Systemsprache automatisch (`auto` auf Linux/macOS/Windows, umschaltbar per GUI-Menü, `Ctrl+L` in der TUI, `--lang de|en` oder `SSHCNFGR_LANG`).
 - **Sicherheitsnetz:** Keine Speicherung privater Schlüssel-Inhalte (nur Pfade & `.pub`-Metadaten), atomares Schreiben und automatische Zeitstempel-Backups (`*.bak.YYYYMMDD-HHMMSS`) vor jedem Überschreiben.
 
 ---
@@ -136,6 +136,7 @@ Details zum lokalen macOS-Build (`packaging/macos/build_macos.sh`) und optionale
 sshcnfgr                                              # TUI direkt starten
 sshcnfgr tui                                          # TUI starten
 sshcnfgr gui                                          # Qt6 Desktop-GUI starten ([qt]-Extra)
+sshcnfgr --lang en gui                                # Sprache explizit setzen (auto/de/en)
 sshcnfgr import --source ~/.ssh/config                # OpenSSH-Config importieren
 sshcnfgr generate --output ~/.ssh/config.generated    # OpenSSH-Config generieren
 sshcnfgr identities scan                              # Keys aus ~/.ssh erfassen
@@ -194,7 +195,7 @@ Weitere Dokumente: [CHANGELOG.md](CHANGELOG.md), [Datenschutz (DE)](doc/PRIVACY.
 ### Key Features
 - **Single source of truth:** Manage hosts, groups, identity profiles, and global defaults in `~/.ssh/sshcnfgr.toml` and generate clean OpenSSH configs (`~/.ssh/config.generated`) containing only enabled hosts.
 - **Duplicate detection & interactive merge:** Finds hosts pointing to the same effective `(HostName, Port, User)` target, highlights field conflicts, merges non-conflicting attributes, and lets you disable or delete duplicates safely.
-- **Three interfaces:** Interactive **Textual TUI** (default), optional **Qt6 desktop GUI** (`PySide6-Essentials`, Wayland/X11/macOS/Windows), and **Click CLI**.
+- **Three interfaces (Dual-Language DE/EN):** Interactive **Textual TUI** (default, `Ctrl+L` language toggle), optional **Qt6 desktop GUI** (`PySide6-Essentials`, Wayland/X11/macOS/Windows, live Language menu), and **Click CLI** (`--lang auto|de|en` / `SSHCNFGR_LANG`). Automatically detects OS language across Linux, macOS, and Windows.
 - **Safe by design:** Never reads or stores private SSH key contents; writes atomically with `0600` permissions and creates timestamped backups before overwriting.
 
 ### Quickstart

@@ -4,6 +4,8 @@ import ipaddress
 from dataclasses import dataclass, field
 from uuid import uuid4
 
+from .i18n import tr
+
 
 def get_option_ci(options: dict[str, str], key: str) -> str | None:
     """Liest eine OpenSSH-Direktive case-insensitive aus einem Options-Dict."""
@@ -28,18 +30,18 @@ class HostGroup:
     def validate(self) -> list[str]:
         errors: list[str] = []
         if not self.name:
-            errors.append("group.name darf nicht leer sein")
+            errors.append(tr("val.group.name_empty"))
         if any(ch.isspace() for ch in self.name):
-            errors.append("group.name darf keine Leerzeichen enthalten")
+            errors.append(tr("val.group.name_spaces"))
         if self.identity is not None and any(ch.isspace() for ch in self.identity):
-            errors.append("group.identity darf keine Leerzeichen enthalten")
+            errors.append(tr("val.group.identity_spaces"))
         if self.port is not None and not (1 <= self.port <= 65535):
-            errors.append("group.port muss zwischen 1 und 65535 liegen")
+            errors.append(tr("val.group.port_range"))
         for key, value in self.extra_options.items():
             if not key or any(ch.isspace() for ch in key):
-                errors.append(f"group.extra_options Schluessel ungueltig: '{key}'")
+                errors.append(tr("val.group.extra_key_invalid", key=key))
             if not value:
-                errors.append(f"group.extra_options Wert fuer '{key}' darf nicht leer sein")
+                errors.append(tr("val.group.extra_val_empty", key=key))
         return errors
 
     def has_ssh_defaults(self, db: HostDatabase) -> bool:
@@ -65,11 +67,11 @@ class IdentityProfile:
     def validate(self) -> list[str]:
         errors: list[str] = []
         if not self.name:
-            errors.append("identity.name darf nicht leer sein")
+            errors.append(tr("val.identity.name_empty"))
         if " " in self.name:
-            errors.append("identity.name darf keine Leerzeichen enthalten")
+            errors.append(tr("val.identity.name_spaces"))
         if not self.identity_file:
-            errors.append("identity.identity_file darf nicht leer sein")
+            errors.append(tr("val.identity.file_empty"))
         return errors
 
 
@@ -92,24 +94,24 @@ class HostEntry:
         errors: list[str] = []
 
         if not self.name:
-            errors.append("name darf nicht leer sein")
+            errors.append(tr("val.host.name_empty"))
         if any(ch.isspace() for ch in self.name):
-            errors.append("name darf keine Leerzeichen enthalten")
+            errors.append(tr("val.host.name_spaces"))
         if not self.host_name:
-            errors.append("host_name darf nicht leer sein")
+            errors.append(tr("val.host.hostname_empty"))
         if self.ip is not None:
             try:
                 ipaddress.ip_address(self.ip)
             except ValueError:
-                errors.append(f"ip ist keine gueltige IP-Adresse: {self.ip}")
+                errors.append(tr("val.host.ip_invalid", ip=self.ip))
         if self.port is not None and not (1 <= self.port <= 65535):
-            errors.append("port muss zwischen 1 und 65535 liegen")
+            errors.append(tr("val.host.port_range"))
         if self.identity is not None and any(ch.isspace() for ch in self.identity):
-            errors.append("identity darf keine Leerzeichen enthalten")
+            errors.append(tr("val.host.identity_spaces"))
         if self.identity_file is not None and not isinstance(self.identity_file, str):
-            errors.append("identity_file muss ein String sein")
+            errors.append(tr("val.host.identity_file_type"))
         if any((not group) or any(ch.isspace() for ch in group) for group in self.groups):
-            errors.append("groups duerfen keine leeren Werte oder Leerzeichen enthalten")
+            errors.append(tr("val.host.groups_invalid"))
 
         return errors
 
@@ -128,44 +130,53 @@ class HostDatabase:
         seen_groups: set[str] = set()
         seen_identities: set[str] = set()
 
+        empty_tag = tr("common.empty_tag")
         for identity in self.identities:
             identity_errors = identity.validate()
             for err in identity_errors:
-                errors.append(f"identity {identity.name or '<leer>'}: {err}")
+                errors.append(f"identity {identity.name or empty_tag}: {err}")
             if identity.name in seen_identities:
-                errors.append(f"identity doppelt vorhanden: {identity.name}")
+                errors.append(tr("val.db.identity_duplicate", name=identity.name))
             seen_identities.add(identity.name)
 
         for group in self.groups:
             group_errors = group.validate()
             for err in group_errors:
-                errors.append(f"group {group.name or '<leer>'}: {err}")
+                errors.append(f"group {group.name or empty_tag}: {err}")
             if group.name in seen_groups:
-                errors.append(f"group doppelt vorhanden: {group.name}")
+                errors.append(tr("val.db.group_duplicate", name=group.name))
             seen_groups.add(group.name)
             if group.identity and group.identity not in seen_identities:
                 errors.append(
-                    f"group {group.name}: referenziert unbekannte identity '{group.identity}'"
+                    tr("val.db.group_unknown_identity", group=group.name, identity=group.identity)
                 )
 
         for host in self.hosts:
             host_errors = host.validate()
             for err in host_errors:
-                errors.append(f"{host.name or '<leer>'}: {err}")
+                errors.append(f"{host.name or empty_tag}: {err}")
 
             if host.name in seen_names:
-                errors.append(f"name doppelt vorhanden: {host.name}")
+                errors.append(tr("val.db.host_duplicate", name=host.name))
             seen_names.add(host.name)
 
             if host.identity and host.identity not in seen_identities:
                 errors.append(
-                    f"{host.name or '<leer>'}: referenziert unbekannte identity '{host.identity}'"
+                    tr(
+                        "val.db.host_unknown_identity",
+                        host=host.name or empty_tag,
+                        identity=host.identity,
+                    )
                 )
 
             for group_name in host.groups:
                 if group_name not in seen_groups:
                     errors.append(
-                        f"{host.name or '<leer>'}: referenziert unbekannte group '{group_name}'"
+                        tr(
+                            "val.db.host_unknown_group",
+                            host=host.name or empty_tag,
+                            group=group_name,
+                        )
                     )
 
         return errors

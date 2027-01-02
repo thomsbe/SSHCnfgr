@@ -4,7 +4,15 @@ import copy
 from pathlib import Path
 
 from PySide6.QtCore import QItemSelectionModel, QPoint, Qt, QThread, Signal
-from PySide6.QtGui import QAction, QCloseEvent, QColor, QDropEvent, QFont, QKeySequence
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QCloseEvent,
+    QColor,
+    QDropEvent,
+    QFont,
+    QKeySequence,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -41,10 +49,12 @@ from ..enrich import (
     suggest_host_alias,
 )
 from ..generator import generate_config, write_generated_config
+from ..i18n import get_language_preference, set_language, tr
 from ..identities import discover_ssh_identities, merge_discovered_identities
 from ..importer import import_ssh_config
 from ..model import HostDatabase, HostEntry, HostGroup, IdentityProfile
 from ..paths import GENERATED_CONFIG_PATH
+from ..settings import save_ui_language
 from ..store import load_database, save_database
 from .dedup_dialog import DuplicateReviewDialog
 
@@ -169,7 +179,7 @@ class SSHCnfgrWindow(QMainWindow):
 
     def __init__(self, db: HostDatabase | None = None) -> None:
         super().__init__()
-        self.setWindowTitle("SSHCnfgr — SSH Config Manager")
+        self.setWindowTitle(tr("gui.window_title"))
         self.resize(1180, 760)
         self.setMinimumSize(860, 560)
 
@@ -183,62 +193,107 @@ class SSHCnfgrWindow(QMainWindow):
 
         self._build_menu_and_toolbar()
         self._build_central_ui()
+        self._retranslate_ui()
         self._refresh_all()
-        self._set_status("Bereit")
+        self._set_status(tr("gui.status.ready"))
 
     def _build_menu_and_toolbar(self) -> None:
         menu_bar = self.menuBar()
-        file_menu = menu_bar.addMenu("&Datei")
-        tools_menu = menu_bar.addMenu("&Werkzeuge")
+        self.file_menu = menu_bar.addMenu(tr("gui.menu.file"))
+        self.tools_menu = menu_bar.addMenu(tr("gui.menu.tools"))
+        self.lang_menu = menu_bar.addMenu(tr("gui.menu.language"))
 
-        self.act_import = QAction("SSH-Config &importieren…", self)
+        self.act_import = QAction(tr("gui.act.import"), self)
         self.act_import.setShortcut(QKeySequence("Ctrl+I"))
         self.act_import.triggered.connect(self.action_import_config)
 
-        self.act_generate = QAction("Config &generieren", self)
+        self.act_generate = QAction(tr("gui.act.generate"), self)
         self.act_generate.setShortcut(QKeySequence("Ctrl+G"))
         self.act_generate.triggered.connect(self.action_generate_config)
 
-        self.act_export_as = QAction("Config &exportieren unter…", self)
+        self.act_export_as = QAction(tr("gui.act.export_as"), self)
         self.act_export_as.setShortcut(QKeySequence("Ctrl+Shift+G"))
         self.act_export_as.triggered.connect(self.action_export_config_as)
 
-        self.act_quit = QAction("&Beenden", self)
+        self.act_quit = QAction(tr("gui.act.quit"), self)
         self.act_quit.setShortcut(QKeySequence.StandardKey.Quit)
         self.act_quit.triggered.connect(self.close)
 
-        file_menu.addAction(self.act_import)
-        file_menu.addAction(self.act_generate)
-        file_menu.addAction(self.act_export_as)
-        file_menu.addSeparator()
-        file_menu.addAction(self.act_quit)
+        self.file_menu.addAction(self.act_import)
+        self.file_menu.addAction(self.act_generate)
+        self.file_menu.addAction(self.act_export_as)
+        self.file_menu.addSeparator()
+        self.file_menu.addAction(self.act_quit)
 
-        self.act_dedup = QAction("&Dubletten pruefen…", self)
+        self.act_dedup = QAction(tr("gui.act.dedup"), self)
         self.act_dedup.setShortcut(QKeySequence("Ctrl+U"))
         self.act_dedup.triggered.connect(self.action_open_dedup)
 
-        self.act_scan_identities = QAction("Identities aus ~/.ssh &scannen", self)
+        self.act_scan_identities = QAction(tr("gui.act.scan_identities"), self)
         self.act_scan_identities.setShortcut(QKeySequence("Ctrl+Shift+I"))
         self.act_scan_identities.triggered.connect(self.action_scan_identities)
 
-        tools_menu.addAction(self.act_dedup)
-        tools_menu.addAction(self.act_scan_identities)
+        self.tools_menu.addAction(self.act_dedup)
+        self.tools_menu.addAction(self.act_scan_identities)
 
-        toolbar = QToolBar("Hauptaktionen", self)
-        toolbar.setMovable(False)
-        self.addToolBar(toolbar)
-        toolbar.addAction(self.act_import)
-        toolbar.addAction(self.act_generate)
-        toolbar.addSeparator()
-        toolbar.addAction(self.act_dedup)
-        toolbar.addAction(self.act_scan_identities)
+        lang_group = QActionGroup(self)
+        lang_group.setExclusive(True)
+        self.act_lang_auto = QAction(tr("gui.lang.auto"), self, checkable=True)
+        self.act_lang_de = QAction(tr("gui.lang.de"), self, checkable=True)
+        self.act_lang_en = QAction(tr("gui.lang.en"), self, checkable=True)
+        for pref, act in (
+            ("auto", self.act_lang_auto),
+            ("de", self.act_lang_de),
+            ("en", self.act_lang_en),
+        ):
+            lang_group.addAction(act)
+            self.lang_menu.addAction(act)
+            act.triggered.connect(
+                lambda _checked=False, code=pref: self.action_set_language(code)
+            )
+        self._sync_language_menu_checks()
+
+        self.main_toolbar = QToolBar(tr("gui.toolbar.main"), self)
+        self.main_toolbar.setMovable(False)
+        self.addToolBar(self.main_toolbar)
+        self.main_toolbar.addAction(self.act_import)
+        self.main_toolbar.addAction(self.act_generate)
+        self.main_toolbar.addSeparator()
+        self.main_toolbar.addAction(self.act_dedup)
+        self.main_toolbar.addAction(self.act_scan_identities)
+
+    def _sync_language_menu_checks(self) -> None:
+        pref = get_language_preference()
+        self.act_lang_auto.setChecked(pref == "auto")
+        self.act_lang_de.setChecked(pref == "de")
+        self.act_lang_en.setChecked(pref == "en")
+
+    def action_set_language(self, preference: str, *, persist: bool = True) -> None:
+        """Schaltet die GUI-Sprache sofort im laufenden Fenster um und speichert sie optional."""
+        active = set_language(preference)
+        self.db.ui["language"] = preference
+        if persist:
+            try:
+                save_ui_language(preference)
+            except OSError:
+                pass
+        self._sync_language_menu_checks()
+        self._retranslate_ui()
+        self._refresh_all()
+        if self.selected_host_id:
+            host = self.db.get_by_id(self.selected_host_id)
+            if host is not None:
+                self._load_host_into_form(host)
+        self._set_status(
+            tr("gui.status.lang_changed", lang=f"{preference} ({active.upper()})")
+        )
 
     def _build_central_ui(self) -> None:
         self.tabs = QTabWidget(self)
-        self.tabs.addTab(self._build_hosts_tab(), "Hosts")
-        self.tabs.addTab(self._build_groups_tab(), "Gruppen")
-        self.tabs.addTab(self._build_identities_tab(), "Identities")
-        self.tabs.addTab(self._build_preview_tab(), "Config-Vorschau")
+        self.tabs.addTab(self._build_hosts_tab(), tr("gui.tab.hosts"))
+        self.tabs.addTab(self._build_groups_tab(), tr("gui.tab.groups"))
+        self.tabs.addTab(self._build_identities_tab(), tr("gui.tab.identities"))
+        self.tabs.addTab(self._build_preview_tab(), tr("gui.tab.preview"))
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self.setCentralWidget(self.tabs)
 
@@ -256,13 +311,10 @@ class SSHCnfgrWindow(QMainWindow):
 
         filter_row = QHBoxLayout()
         self.host_search_input = QLineEdit(left_widget)
-        self.host_search_input.setPlaceholderText(
-            "Suchen (Alias, HostName, IP, User, Gruppe, Tag)…"
-        )
         self.host_search_input.setClearButtonEnabled(True)
         self.host_search_input.textChanged.connect(self._refresh_hosts_table)
 
-        self.host_only_active_cb = QCheckBox("Nur aktive", left_widget)
+        self.host_only_active_cb = QCheckBox(left_widget)
         self.host_only_active_cb.toggled.connect(self._refresh_hosts_table)
 
         filter_row.addWidget(self.host_search_input, stretch=1)
@@ -270,10 +322,7 @@ class SSHCnfgrWindow(QMainWindow):
         left_layout.addLayout(filter_row)
 
         self.hosts_table = QTableWidget(left_widget)
-        _configure_readonly_table(
-            self.hosts_table,
-            ["Alias", "HostName", "IP", "User", "Port", "Identity", "Gruppen", "Aktiv"],
-        )
+        _configure_readonly_table(self.hosts_table, [""] * 8)
         # Mehrfachauswahl (Ctrl+Klick, Shift+Klick, Ctrl+A) + Rechtsklick-Menue
         self.hosts_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.hosts_table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -282,17 +331,17 @@ class SSHCnfgrWindow(QMainWindow):
         left_layout.addWidget(self.hosts_table, stretch=1)
 
         list_btn_row = QHBoxLayout()
-        self.btn_host_new = QPushButton("Neu", left_widget)
+        self.btn_host_new = QPushButton(left_widget)
         self.btn_host_new.setShortcut(QKeySequence("Ctrl+N"))
         self.btn_host_new.clicked.connect(self.action_new_host)
 
-        self.btn_host_toggle = QPushButton("Aktiv umschalten", left_widget)
+        self.btn_host_toggle = QPushButton(left_widget)
         self.btn_host_toggle.clicked.connect(self.action_toggle_host_enabled)
 
-        self.btn_host_delete = QPushButton("Loeschen", left_widget)
+        self.btn_host_delete = QPushButton(left_widget)
         self.btn_host_delete.clicked.connect(self.action_delete_host)
 
-        self.btn_host_dedup = QPushButton("Dubletten…", left_widget)
+        self.btn_host_dedup = QPushButton(left_widget)
         self.btn_host_dedup.clicked.connect(self.action_open_dedup)
 
         list_btn_row.addWidget(self.btn_host_new)
@@ -303,28 +352,23 @@ class SSHCnfgrWindow(QMainWindow):
         left_layout.addLayout(list_btn_row)
 
         # Sammel-Aktionen fuer 1 oder mehrere markierte Hosts
-        bulk_box = QGroupBox("Sammel-Aktionen (Ctrl/Shift-Klick, Ctrl+A)", left_widget)
-        bulk_layout = QVBoxLayout(bulk_box)
+        self.bulk_box = QGroupBox(left_widget)
+        bulk_layout = QVBoxLayout(self.bulk_box)
 
-        self.lbl_bulk_selection = QLabel("Keine Auswahl", bulk_box)
+        self.lbl_bulk_selection = QLabel(self.bulk_box)
         bulk_layout.addWidget(self.lbl_bulk_selection)
 
         bulk_group_row = QHBoxLayout()
-        self.bulk_group_combo = QComboBox(bulk_box)
-        self.btn_bulk_add_group = QPushButton("+ Gruppe", bulk_box)
-        self.btn_bulk_add_group.setToolTip("Markierte Hosts zur gewaehlten Gruppe hinzufuegen")
+        self.bulk_group_combo = QComboBox(self.bulk_box)
+        self.btn_bulk_add_group = QPushButton(self.bulk_box)
         self.btn_bulk_add_group.clicked.connect(
             lambda: self.action_bulk_add_group(as_primary=False)
         )
-        self.btn_bulk_primary_group = QPushButton("Als 1. Gruppe", bulk_box)
-        self.btn_bulk_primary_group.setToolTip(
-            "Gewaehlte Gruppe als erste/primaere Gruppe setzen (bestimmt Sortierung in VS Code)"
-        )
+        self.btn_bulk_primary_group = QPushButton(self.bulk_box)
         self.btn_bulk_primary_group.clicked.connect(
             lambda: self.action_bulk_add_group(as_primary=True)
         )
-        self.btn_bulk_remove_group = QPushButton("- Gruppe", bulk_box)
-        self.btn_bulk_remove_group.setToolTip("Markierte Hosts aus der gewaehlten Gruppe entfernen")
+        self.btn_bulk_remove_group = QPushButton(self.bulk_box)
         self.btn_bulk_remove_group.clicked.connect(self.action_bulk_remove_group)
 
         bulk_group_row.addWidget(self.bulk_group_combo, stretch=1)
@@ -334,19 +378,13 @@ class SSHCnfgrWindow(QMainWindow):
         bulk_layout.addLayout(bulk_group_row)
 
         bulk_state_row = QHBoxLayout()
-        self.btn_bulk_enable = QPushButton("Alle aktivieren", bulk_box)
+        self.btn_bulk_enable = QPushButton(self.bulk_box)
         self.btn_bulk_enable.clicked.connect(lambda: self.action_bulk_set_enabled(True))
-        self.btn_bulk_disable = QPushButton("Alle deaktivieren", bulk_box)
+        self.btn_bulk_disable = QPushButton(self.bulk_box)
         self.btn_bulk_disable.clicked.connect(lambda: self.action_bulk_set_enabled(False))
-        self.btn_bulk_aliases = QPushButton("Aliase generieren", bulk_box)
-        self.btn_bulk_aliases.setToolTip(
-            "Benennt markierte Hosts nach dem Schema USER.kurzname (oder USER.ip) um"
-        )
+        self.btn_bulk_aliases = QPushButton(self.bulk_box)
         self.btn_bulk_aliases.clicked.connect(self.action_bulk_generate_aliases)
-        self.btn_bulk_dns_enrich = QPushButton("DNS anreichern", bulk_box)
-        self.btn_bulk_dns_enrich.setToolTip(
-            "Ergaenzt vollen FQDN (bei Kurznamen/IPs) und IP-Adresse per DNS"
-        )
+        self.btn_bulk_dns_enrich = QPushButton(self.bulk_box)
         self.btn_bulk_dns_enrich.clicked.connect(self.action_bulk_dns_enrich)
         bulk_state_row.addWidget(self.btn_bulk_enable)
         bulk_state_row.addWidget(self.btn_bulk_disable)
@@ -355,7 +393,7 @@ class SSHCnfgrWindow(QMainWindow):
         bulk_state_row.addStretch(1)
         bulk_layout.addLayout(bulk_state_row)
 
-        left_layout.addWidget(bulk_box)
+        left_layout.addWidget(self.bulk_box)
 
         # Rechte Seite: Scrollbares Detailformular + Extra-Optionen
         right_scroll = QScrollArea(splitter)
@@ -363,92 +401,75 @@ class SSHCnfgrWindow(QMainWindow):
         right_container = QWidget(right_scroll)
         right_layout = QVBoxLayout(right_container)
 
-        details_group = QGroupBox("Host Details", right_container)
-        form = QFormLayout(details_group)
+        self.host_details_group = QGroupBox(right_container)
+        form = QFormLayout(self.host_details_group)
 
         alias_row = QHBoxLayout()
-        self.in_host_name_alias = QLineEdit(details_group)
-        self.in_host_name_alias.setPlaceholderText("z. B. baer.sdvdmg-mongodb")
-        self.btn_generate_alias = QPushButton("Name generieren", details_group)
-        self.btn_generate_alias.setToolTip(
-            "Erzeugt Alias im Format USER.kurzname (oder USER.ip) fuer OpenSSH & VS Code"
-        )
+        self.in_host_name_alias = QLineEdit(self.host_details_group)
+        self.btn_generate_alias = QPushButton(self.host_details_group)
         self.btn_generate_alias.clicked.connect(self.action_generate_single_alias)
         alias_row.addWidget(self.in_host_name_alias, stretch=1)
         alias_row.addWidget(self.btn_generate_alias)
 
         hostname_row = QHBoxLayout()
-        self.in_host_hostname = QLineEdit(details_group)
-        self.in_host_hostname.setPlaceholderText("FQDN oder IP")
-        self.btn_enrich_single = QPushButton("DNS (FQDN/IP)", details_group)
-        self.btn_enrich_single.setToolTip(
-            "Loest HostName per DNS auf: ergaenzt vollen FQDN und IP-Adresse"
-        )
+        self.in_host_hostname = QLineEdit(self.host_details_group)
+        self.btn_enrich_single = QPushButton(self.host_details_group)
         self.btn_enrich_single.clicked.connect(self.action_enrich_single_host)
         hostname_row.addWidget(self.in_host_hostname, stretch=1)
         hostname_row.addWidget(self.btn_enrich_single)
 
-        self.in_host_ip = QLineEdit(details_group)
-        self.in_host_ip.setPlaceholderText(
-            "optional (z. B. per DNS ermittelt, als # IP: in Config)"
-        )
-
-        self.in_host_user = QLineEdit(details_group)
-        self.in_host_user.setPlaceholderText("optional (leer = Gruppe/Global/System)")
-
-        self.in_host_port = QLineEdit(details_group)
-        self.in_host_port.setPlaceholderText("optional (leer = 22 / Gruppe / Global)")
-
-        self.in_host_identity = QComboBox(details_group)
+        self.in_host_ip = QLineEdit(self.host_details_group)
+        self.in_host_user = QLineEdit(self.host_details_group)
+        self.in_host_port = QLineEdit(self.host_details_group)
+        self.in_host_identity = QComboBox(self.host_details_group)
 
         id_file_row = QHBoxLayout()
-        self.in_host_identity_file = QLineEdit(details_group)
-        self.in_host_identity_file.setPlaceholderText("optionaler direkter Key-Pfad")
-        btn_pick_key = QPushButton("…", details_group)
-        btn_pick_key.setMaximumWidth(36)
-        btn_pick_key.setToolTip("Key-Datei auswaehlen")
-        btn_pick_key.clicked.connect(self._pick_host_identity_file)
+        self.in_host_identity_file = QLineEdit(self.host_details_group)
+        self.btn_pick_key = QPushButton("…", self.host_details_group)
+        self.btn_pick_key.setMaximumWidth(36)
+        self.btn_pick_key.clicked.connect(self._pick_host_identity_file)
         id_file_row.addWidget(self.in_host_identity_file, stretch=1)
-        id_file_row.addWidget(btn_pick_key)
+        id_file_row.addWidget(self.btn_pick_key)
 
-        self.in_host_groups = QLineEdit(details_group)
-        self.in_host_groups.setPlaceholderText(
-            "Kommagetrennt, z. B. prod, db (erste Gruppe bestimmt die Sortierung)"
-        )
-
-        self.in_host_tags = QLineEdit(details_group)
-        self.in_host_tags.setPlaceholderText("Kommagetrennt, z. B. k8s, web")
-
-        self.in_host_enabled = QCheckBox(
-            "Aktiv (in generierter OpenSSH-Config ausgeben)", details_group
-        )
+        self.in_host_groups = QLineEdit(self.host_details_group)
+        self.in_host_tags = QLineEdit(self.host_details_group)
+        self.in_host_enabled = QCheckBox(self.host_details_group)
         self.in_host_enabled.setChecked(True)
 
-        self.lbl_host_effective = QLabel("", details_group)
+        self.lbl_host_effective = QLabel("", self.host_details_group)
         self.lbl_host_effective.setWordWrap(True)
 
-        form.addRow("Alias (Host):", alias_row)
-        form.addRow("HostName:", hostname_row)
-        form.addRow("IP (Info):", self.in_host_ip)
-        form.addRow("User:", self.in_host_user)
-        form.addRow("Port:", self.in_host_port)
-        form.addRow("Identity Profile:", self.in_host_identity)
-        form.addRow("IdentityFile:", id_file_row)
-        form.addRow("Gruppen:", self.in_host_groups)
-        form.addRow("Tags:", self.in_host_tags)
+        self._host_form_labels: dict[str, QLabel] = {
+            "alias": QLabel(self.host_details_group),
+            "hostname": QLabel(self.host_details_group),
+            "ip": QLabel(self.host_details_group),
+            "user": QLabel(self.host_details_group),
+            "port": QLabel(self.host_details_group),
+            "identity": QLabel(self.host_details_group),
+            "identity_file": QLabel(self.host_details_group),
+            "groups": QLabel(self.host_details_group),
+            "tags": QLabel(self.host_details_group),
+            "effective": QLabel(self.host_details_group),
+        }
+        form.addRow(self._host_form_labels["alias"], alias_row)
+        form.addRow(self._host_form_labels["hostname"], hostname_row)
+        form.addRow(self._host_form_labels["ip"], self.in_host_ip)
+        form.addRow(self._host_form_labels["user"], self.in_host_user)
+        form.addRow(self._host_form_labels["port"], self.in_host_port)
+        form.addRow(self._host_form_labels["identity"], self.in_host_identity)
+        form.addRow(self._host_form_labels["identity_file"], id_file_row)
+        form.addRow(self._host_form_labels["groups"], self.in_host_groups)
+        form.addRow(self._host_form_labels["tags"], self.in_host_tags)
         form.addRow("", self.in_host_enabled)
-        form.addRow("Effektiv:", self.lbl_host_effective)
+        form.addRow(self._host_form_labels["effective"], self.lbl_host_effective)
 
-        right_layout.addWidget(details_group)
+        right_layout.addWidget(self.host_details_group)
 
         # Extra-Options Editor (Key / Value)
-        extra_group = QGroupBox(
-            "Extra SSH-Optionen (z. B. ProxyJump, IdentityAgent)", right_container
-        )
-        extra_layout = QVBoxLayout(extra_group)
+        self.host_extra_group = QGroupBox(right_container)
+        extra_layout = QVBoxLayout(self.host_extra_group)
 
-        self.extra_options_table = QTableWidget(0, 2, extra_group)
-        self.extra_options_table.setHorizontalHeaderLabels(["Direktive", "Wert"])
+        self.extra_options_table = QTableWidget(0, 2, self.host_extra_group)
         self.extra_options_table.verticalHeader().setVisible(False)
         self.extra_options_table.horizontalHeader().setStretchLastSection(True)
         self.extra_options_table.setSelectionBehavior(
@@ -458,23 +479,23 @@ class SSHCnfgrWindow(QMainWindow):
         extra_layout.addWidget(self.extra_options_table)
 
         extra_btn_row = QHBoxLayout()
-        btn_add_extra = QPushButton("+ Option", extra_group)
-        btn_add_extra.clicked.connect(self._add_extra_option_row)
-        btn_rm_extra = QPushButton("- Entfernen", extra_group)
-        btn_rm_extra.clicked.connect(self._remove_extra_option_row)
-        extra_btn_row.addWidget(btn_add_extra)
-        extra_btn_row.addWidget(btn_rm_extra)
+        self.btn_add_extra = QPushButton(self.host_extra_group)
+        self.btn_add_extra.clicked.connect(self._add_extra_option_row)
+        self.btn_rm_extra = QPushButton(self.host_extra_group)
+        self.btn_rm_extra.clicked.connect(self._remove_extra_option_row)
+        extra_btn_row.addWidget(self.btn_add_extra)
+        extra_btn_row.addWidget(self.btn_rm_extra)
         extra_btn_row.addStretch(1)
         extra_layout.addLayout(extra_btn_row)
 
-        right_layout.addWidget(extra_group)
+        right_layout.addWidget(self.host_extra_group)
 
         save_row = QHBoxLayout()
-        self.btn_host_save = QPushButton("Speichern", right_container)
+        self.btn_host_save = QPushButton(right_container)
         self.btn_host_save.setShortcut(QKeySequence("Ctrl+S"))
         self.btn_host_save.clicked.connect(self.action_save_host)
 
-        self.btn_host_reset = QPushButton("Zuruecksetzen", right_container)
+        self.btn_host_reset = QPushButton(right_container)
         self.btn_host_reset.clicked.connect(self._reset_host_form)
 
         save_row.addWidget(self.btn_host_save)
@@ -502,38 +523,31 @@ class SSHCnfgrWindow(QMainWindow):
         left_widget = QWidget(splitter)
         left_layout = QVBoxLayout(left_widget)
 
-        hint_lbl = QLabel(
-            "Tipp: Gruppen per Drag & Drop (oder ▲ / ▼) anordnen — bestimmt die Reihenfolge "
-            "in config.generated und VS Code.",
-            left_widget,
-        )
-        hint_lbl.setWordWrap(True)
-        left_layout.addWidget(hint_lbl)
+        self.lbl_groups_hint = QLabel(left_widget)
+        self.lbl_groups_hint.setWordWrap(True)
+        left_layout.addWidget(self.lbl_groups_hint)
 
         self.groups_table = ReorderableTableWidget(left_widget)
-        _configure_readonly_table(
-            self.groups_table,
-            ["#", "Gruppe", "Beschreibung", "Identity", "User", "Port", "Extra", "Hosts"],
-        )
+        _configure_readonly_table(self.groups_table, [""] * 8)
         self.groups_table.setColumnWidth(0, 36)
         self.groups_table.itemSelectionChanged.connect(self._on_group_selection_changed)
         self.groups_table.row_moved.connect(self._on_group_row_moved)
         left_layout.addWidget(self.groups_table, stretch=1)
 
         group_list_btns = QHBoxLayout()
-        btn_new_group = QPushButton("Neue Gruppe", left_widget)
-        btn_new_group.clicked.connect(self.action_new_group)
-        self.btn_group_up = QPushButton("▲ Hoch", left_widget)
+        self.btn_new_group = QPushButton(left_widget)
+        self.btn_new_group.clicked.connect(self.action_new_group)
+        self.btn_group_up = QPushButton(left_widget)
         self.btn_group_up.clicked.connect(self.action_move_group_up)
-        self.btn_group_down = QPushButton("▼ Runter", left_widget)
+        self.btn_group_down = QPushButton(left_widget)
         self.btn_group_down.clicked.connect(self.action_move_group_down)
-        btn_del_group = QPushButton("Loeschen", left_widget)
-        btn_del_group.clicked.connect(self.action_delete_group)
-        group_list_btns.addWidget(btn_new_group)
+        self.btn_del_group = QPushButton(left_widget)
+        self.btn_del_group.clicked.connect(self.action_delete_group)
+        group_list_btns.addWidget(self.btn_new_group)
         group_list_btns.addWidget(self.btn_group_up)
         group_list_btns.addWidget(self.btn_group_down)
         group_list_btns.addStretch(1)
-        group_list_btns.addWidget(btn_del_group)
+        group_list_btns.addWidget(self.btn_del_group)
         left_layout.addLayout(group_list_btns)
 
         right_scroll = QScrollArea(splitter)
@@ -541,33 +555,32 @@ class SSHCnfgrWindow(QMainWindow):
         right_widget = QWidget(right_scroll)
         right_layout = QVBoxLayout(right_widget)
 
-        box = QGroupBox("Gruppen-Details & Match-Defaults", right_widget)
-        form = QFormLayout(box)
+        self.group_details_box = QGroupBox(right_widget)
+        form = QFormLayout(self.group_details_box)
 
-        self.in_group_name = QLineEdit(box)
-        self.in_group_name.setPlaceholderText("z. B. prod")
-        self.in_group_desc = QLineEdit(box)
-        self.in_group_desc.setPlaceholderText("optionale Beschreibung")
-        self.in_group_identity = QComboBox(box)
-        self.in_group_user = QLineEdit(box)
-        self.in_group_user.setPlaceholderText("optionaler Default-User fuer Match-Regel")
-        self.in_group_port = QLineEdit(box)
-        self.in_group_port.setPlaceholderText("optionaler Default-Port (1-65535)")
+        self.in_group_name = QLineEdit(self.group_details_box)
+        self.in_group_desc = QLineEdit(self.group_details_box)
+        self.in_group_identity = QComboBox(self.group_details_box)
+        self.in_group_user = QLineEdit(self.group_details_box)
+        self.in_group_port = QLineEdit(self.group_details_box)
 
-        form.addRow("Name:", self.in_group_name)
-        form.addRow("Beschreibung:", self.in_group_desc)
-        form.addRow("Default-Identity:", self.in_group_identity)
-        form.addRow("Default-User:", self.in_group_user)
-        form.addRow("Default-Port:", self.in_group_port)
-        right_layout.addWidget(box)
+        self._group_form_labels: dict[str, QLabel] = {
+            "name": QLabel(self.group_details_box),
+            "desc": QLabel(self.group_details_box),
+            "identity": QLabel(self.group_details_box),
+            "user": QLabel(self.group_details_box),
+            "port": QLabel(self.group_details_box),
+        }
+        form.addRow(self._group_form_labels["name"], self.in_group_name)
+        form.addRow(self._group_form_labels["desc"], self.in_group_desc)
+        form.addRow(self._group_form_labels["identity"], self.in_group_identity)
+        form.addRow(self._group_form_labels["user"], self.in_group_user)
+        form.addRow(self._group_form_labels["port"], self.in_group_port)
+        right_layout.addWidget(self.group_details_box)
 
-        extra_group = QGroupBox(
-            "Gruppen Extra-Optionen (Match originalhost, z. B. IdentitiesOnly, ProxyJump)",
-            right_widget,
-        )
-        extra_layout = QVBoxLayout(extra_group)
-        self.group_extra_options_table = QTableWidget(0, 2, extra_group)
-        self.group_extra_options_table.setHorizontalHeaderLabels(["Direktive", "Wert"])
+        self.group_extra_box = QGroupBox(right_widget)
+        extra_layout = QVBoxLayout(self.group_extra_box)
+        self.group_extra_options_table = QTableWidget(0, 2, self.group_extra_box)
         self.group_extra_options_table.verticalHeader().setVisible(False)
         self.group_extra_options_table.horizontalHeader().setStretchLastSection(True)
         self.group_extra_options_table.setSelectionBehavior(
@@ -577,19 +590,19 @@ class SSHCnfgrWindow(QMainWindow):
         extra_layout.addWidget(self.group_extra_options_table)
 
         g_extra_btns = QHBoxLayout()
-        btn_g_add_extra = QPushButton("+ Option", extra_group)
-        btn_g_add_extra.clicked.connect(self._add_group_extra_option_row)
-        btn_g_rm_extra = QPushButton("- Entfernen", extra_group)
-        btn_g_rm_extra.clicked.connect(self._remove_group_extra_option_row)
-        g_extra_btns.addWidget(btn_g_add_extra)
-        g_extra_btns.addWidget(btn_g_rm_extra)
+        self.btn_g_add_extra = QPushButton(self.group_extra_box)
+        self.btn_g_add_extra.clicked.connect(self._add_group_extra_option_row)
+        self.btn_g_rm_extra = QPushButton(self.group_extra_box)
+        self.btn_g_rm_extra.clicked.connect(self._remove_group_extra_option_row)
+        g_extra_btns.addWidget(self.btn_g_add_extra)
+        g_extra_btns.addWidget(self.btn_g_rm_extra)
         g_extra_btns.addStretch(1)
         extra_layout.addLayout(g_extra_btns)
-        right_layout.addWidget(extra_group)
+        right_layout.addWidget(self.group_extra_box)
 
-        btn_save_group = QPushButton("Gruppe speichern", right_widget)
-        btn_save_group.clicked.connect(self.action_save_group)
-        right_layout.addWidget(btn_save_group)
+        self.btn_save_group = QPushButton(right_widget)
+        self.btn_save_group.clicked.connect(self.action_save_group)
+        right_layout.addWidget(self.btn_save_group)
         right_layout.addStretch(1)
 
         right_scroll.setWidget(right_widget)
@@ -612,60 +625,59 @@ class SSHCnfgrWindow(QMainWindow):
         left_layout = QVBoxLayout(left_widget)
 
         self.identities_table = QTableWidget(left_widget)
-        _configure_readonly_table(
-            self.identities_table,
-            ["Name", "IdentityFile", "Public Key", "Quelle", "Aktiv"],
-        )
+        _configure_readonly_table(self.identities_table, [""] * 5)
         self.identities_table.itemSelectionChanged.connect(self._on_identity_selection_changed)
         left_layout.addWidget(self.identities_table, stretch=1)
 
         id_list_btns = QHBoxLayout()
-        btn_scan = QPushButton("Scan ~/.ssh", left_widget)
-        btn_scan.clicked.connect(self.action_scan_identities)
-        btn_new_id = QPushButton("Neu", left_widget)
-        btn_new_id.clicked.connect(self.action_new_identity)
-        btn_toggle_id = QPushButton("Aktiv umschalten", left_widget)
-        btn_toggle_id.clicked.connect(self.action_toggle_identity_enabled)
-        btn_del_id = QPushButton("Loeschen", left_widget)
-        btn_del_id.clicked.connect(self.action_delete_identity)
-        id_list_btns.addWidget(btn_scan)
-        id_list_btns.addWidget(btn_new_id)
-        id_list_btns.addWidget(btn_toggle_id)
-        id_list_btns.addWidget(btn_del_id)
+        self.btn_id_scan = QPushButton(left_widget)
+        self.btn_id_scan.clicked.connect(self.action_scan_identities)
+        self.btn_id_new = QPushButton(left_widget)
+        self.btn_id_new.clicked.connect(self.action_new_identity)
+        self.btn_id_toggle = QPushButton(left_widget)
+        self.btn_id_toggle.clicked.connect(self.action_toggle_identity_enabled)
+        self.btn_id_del = QPushButton(left_widget)
+        self.btn_id_del.clicked.connect(self.action_delete_identity)
+        id_list_btns.addWidget(self.btn_id_scan)
+        id_list_btns.addWidget(self.btn_id_new)
+        id_list_btns.addWidget(self.btn_id_toggle)
+        id_list_btns.addWidget(self.btn_id_del)
         id_list_btns.addStretch(1)
         left_layout.addLayout(id_list_btns)
 
         right_widget = QWidget(splitter)
         right_layout = QVBoxLayout(right_widget)
-        box = QGroupBox("Identity-Profil", right_widget)
-        form = QFormLayout(box)
+        self.id_details_box = QGroupBox(right_widget)
+        form = QFormLayout(self.id_details_box)
 
-        self.in_id_name = QLineEdit(box)
-        self.in_id_name.setPlaceholderText("z. B. id_ed25519")
+        self.in_id_name = QLineEdit(self.id_details_box)
 
         id_path_row = QHBoxLayout()
-        self.in_id_file = QLineEdit(box)
-        self.in_id_file.setPlaceholderText("Pfad zur Key-Datei")
-        btn_pick_id_file = QPushButton("…", box)
+        self.in_id_file = QLineEdit(self.id_details_box)
+        btn_pick_id_file = QPushButton("…", self.id_details_box)
         btn_pick_id_file.setMaximumWidth(36)
         btn_pick_id_file.clicked.connect(self._pick_profile_identity_file)
         id_path_row.addWidget(self.in_id_file, stretch=1)
         id_path_row.addWidget(btn_pick_id_file)
 
-        self.in_id_source = QLineEdit(box)
-        self.in_id_source.setPlaceholderText("manual / local-ssh")
-        self.in_id_enabled = QCheckBox("Aktiv", box)
+        self.in_id_source = QLineEdit(self.id_details_box)
+        self.in_id_enabled = QCheckBox(self.id_details_box)
         self.in_id_enabled.setChecked(True)
 
-        form.addRow("Name:", self.in_id_name)
-        form.addRow("IdentityFile:", id_path_row)
-        form.addRow("Quelle:", self.in_id_source)
+        self._id_form_labels: dict[str, QLabel] = {
+            "name": QLabel(self.id_details_box),
+            "file": QLabel(self.id_details_box),
+            "source": QLabel(self.id_details_box),
+        }
+        form.addRow(self._id_form_labels["name"], self.in_id_name)
+        form.addRow(self._id_form_labels["file"], id_path_row)
+        form.addRow(self._id_form_labels["source"], self.in_id_source)
         form.addRow("", self.in_id_enabled)
-        right_layout.addWidget(box)
+        right_layout.addWidget(self.id_details_box)
 
-        btn_save_id = QPushButton("Identity speichern", right_widget)
-        btn_save_id.clicked.connect(self.action_save_identity)
-        right_layout.addWidget(btn_save_id)
+        self.btn_save_id = QPushButton(right_widget)
+        self.btn_save_id.clicked.connect(self.action_save_identity)
+        right_layout.addWidget(self.btn_save_id)
         right_layout.addStretch(1)
 
         splitter.addWidget(left_widget)
@@ -682,15 +694,15 @@ class SSHCnfgrWindow(QMainWindow):
         layout = QVBoxLayout(tab)
 
         btn_row = QHBoxLayout()
-        btn_refresh = QPushButton("Aktualisieren", tab)
-        btn_refresh.clicked.connect(self._refresh_preview)
-        btn_write = QPushButton("In config.generated schreiben", tab)
-        btn_write.clicked.connect(self.action_generate_config)
-        btn_export = QPushButton("Exportieren unter…", tab)
-        btn_export.clicked.connect(self.action_export_config_as)
-        btn_row.addWidget(btn_refresh)
-        btn_row.addWidget(btn_write)
-        btn_row.addWidget(btn_export)
+        self.btn_preview_refresh = QPushButton(tab)
+        self.btn_preview_refresh.clicked.connect(self._refresh_preview)
+        self.btn_preview_write = QPushButton(tab)
+        self.btn_preview_write.clicked.connect(self.action_generate_config)
+        self.btn_preview_export = QPushButton(tab)
+        self.btn_preview_export.clicked.connect(self.action_export_config_as)
+        btn_row.addWidget(self.btn_preview_refresh)
+        btn_row.addWidget(self.btn_preview_write)
+        btn_row.addWidget(self.btn_preview_export)
         btn_row.addStretch(1)
         layout.addLayout(btn_row)
 
@@ -702,14 +714,161 @@ class SSHCnfgrWindow(QMainWindow):
         layout.addWidget(self.preview_edit, stretch=1)
         return tab
 
+    def _retranslate_ui(self) -> None:
+        """Aktualisiert alle statischen UI-Texte im laufenden Fenster auf die aktive Sprache."""
+        self.setWindowTitle(tr("gui.window_title"))
+        self.file_menu.setTitle(tr("gui.menu.file"))
+        self.tools_menu.setTitle(tr("gui.menu.tools"))
+        self.lang_menu.setTitle(tr("gui.menu.language"))
+        self.act_import.setText(tr("gui.act.import"))
+        self.act_generate.setText(tr("gui.act.generate"))
+        self.act_export_as.setText(tr("gui.act.export_as"))
+        self.act_quit.setText(tr("gui.act.quit"))
+        self.act_dedup.setText(tr("gui.act.dedup"))
+        self.act_scan_identities.setText(tr("gui.act.scan_identities"))
+        self.act_lang_auto.setText(tr("gui.lang.auto"))
+        self.act_lang_de.setText(tr("gui.lang.de"))
+        self.act_lang_en.setText(tr("gui.lang.en"))
+        self.main_toolbar.setWindowTitle(tr("gui.toolbar.main"))
+
+        self.tabs.setTabText(0, tr("gui.tab.hosts"))
+        self.tabs.setTabText(1, tr("gui.tab.groups"))
+        self.tabs.setTabText(2, tr("gui.tab.identities"))
+        self.tabs.setTabText(3, tr("gui.tab.preview"))
+
+        # Hosts tab
+        self.host_search_input.setPlaceholderText(tr("gui.hosts.search_ph"))
+        self.host_only_active_cb.setText(tr("gui.hosts.only_active"))
+        self.hosts_table.setHorizontalHeaderLabels(
+            [
+                tr("gui.hosts.col.alias"),
+                tr("gui.hosts.col.hostname"),
+                tr("gui.hosts.col.ip"),
+                tr("gui.hosts.col.user"),
+                tr("gui.hosts.col.port"),
+                tr("gui.hosts.col.identity"),
+                tr("gui.hosts.col.groups"),
+                tr("gui.hosts.col.active"),
+            ]
+        )
+        self.btn_host_new.setText(tr("gui.hosts.btn.new"))
+        self.btn_host_toggle.setText(tr("gui.hosts.btn.toggle"))
+        self.btn_host_delete.setText(tr("gui.hosts.btn.delete"))
+        self.bulk_box.setTitle(tr("gui.hosts.bulk.title"))
+        self.btn_bulk_add_group.setText(tr("gui.hosts.bulk.add_group"))
+        self.btn_bulk_add_group.setToolTip(tr("gui.hosts.bulk.add_group_tip"))
+        self.btn_bulk_primary_group.setText(tr("gui.hosts.bulk.primary_group"))
+        self.btn_bulk_primary_group.setToolTip(tr("gui.hosts.bulk.primary_group_tip"))
+        self.btn_bulk_remove_group.setText(tr("gui.hosts.bulk.remove_group"))
+        self.btn_bulk_remove_group.setToolTip(tr("gui.hosts.bulk.remove_group_tip"))
+        self.btn_bulk_enable.setText(tr("gui.hosts.bulk.enable_all"))
+        self.btn_bulk_disable.setText(tr("gui.hosts.bulk.disable_all"))
+        self.btn_bulk_aliases.setText(tr("gui.hosts.bulk.aliases"))
+        self.btn_bulk_aliases.setToolTip(tr("gui.hosts.bulk.aliases_tip"))
+        if not (self._bulk_dns_worker is not None and self._bulk_dns_worker.isRunning()):
+            self.btn_bulk_dns_enrich.setText(tr("gui.hosts.bulk.dns_enrich"))
+        self.btn_bulk_dns_enrich.setToolTip(tr("gui.hosts.bulk.dns_enrich_tip"))
+
+        self.host_details_group.setTitle(tr("gui.hosts.details.title"))
+        self.in_host_name_alias.setPlaceholderText(tr("gui.hosts.ph.alias"))
+        self.btn_generate_alias.setText(tr("gui.hosts.btn.gen_alias"))
+        self.btn_generate_alias.setToolTip(tr("gui.hosts.btn.gen_alias_tip"))
+        self.in_host_hostname.setPlaceholderText(tr("gui.hosts.ph.hostname"))
+        if not (self._single_dns_worker is not None and self._single_dns_worker.isRunning()):
+            self.btn_enrich_single.setText(tr("gui.hosts.btn.dns_single"))
+        self.btn_enrich_single.setToolTip(tr("gui.hosts.btn.dns_single_tip"))
+        self.in_host_ip.setPlaceholderText(tr("gui.hosts.ph.ip"))
+        self.in_host_user.setPlaceholderText(tr("gui.hosts.ph.user"))
+        self.in_host_port.setPlaceholderText(tr("gui.hosts.ph.port"))
+        self.in_host_identity_file.setPlaceholderText(tr("gui.hosts.ph.identity_file"))
+        self.btn_pick_key.setToolTip(tr("gui.hosts.tip.pick_key"))
+        self.in_host_groups.setPlaceholderText(tr("gui.hosts.ph.groups"))
+        self.in_host_tags.setPlaceholderText(tr("gui.hosts.ph.tags"))
+        self.in_host_enabled.setText(tr("gui.hosts.cb.enabled"))
+        for key, lbl in self._host_form_labels.items():
+            lbl.setText(tr(f"gui.hosts.lbl.{key}"))
+
+        self.host_extra_group.setTitle(tr("gui.hosts.extra.title"))
+        self.extra_options_table.setHorizontalHeaderLabels(
+            [tr("gui.hosts.extra.col_key"), tr("gui.hosts.extra.col_val")]
+        )
+        self.btn_add_extra.setText(tr("gui.hosts.extra.add"))
+        self.btn_rm_extra.setText(tr("gui.hosts.extra.remove"))
+        self.btn_host_save.setText(tr("gui.hosts.btn.save"))
+        self.btn_host_reset.setText(tr("gui.hosts.btn.reset"))
+
+        # Groups tab
+        self.lbl_groups_hint.setText(tr("gui.groups.hint"))
+        self.groups_table.setHorizontalHeaderLabels(
+            [
+                tr("gui.groups.col.num"),
+                tr("gui.groups.col.group"),
+                tr("gui.groups.col.desc"),
+                tr("gui.groups.col.identity"),
+                tr("gui.groups.col.user"),
+                tr("gui.groups.col.port"),
+                tr("gui.groups.col.extra"),
+                tr("gui.groups.col.hosts"),
+            ]
+        )
+        self.btn_new_group.setText(tr("gui.groups.btn.new"))
+        self.btn_group_up.setText(tr("gui.groups.btn.up"))
+        self.btn_group_down.setText(tr("gui.groups.btn.down"))
+        self.btn_del_group.setText(tr("gui.groups.btn.delete"))
+        self.group_details_box.setTitle(tr("gui.groups.details.title"))
+        self.in_group_name.setPlaceholderText(tr("gui.groups.ph.name"))
+        self.in_group_desc.setPlaceholderText(tr("gui.groups.ph.desc"))
+        self.in_group_user.setPlaceholderText(tr("gui.groups.ph.user"))
+        self.in_group_port.setPlaceholderText(tr("gui.groups.ph.port"))
+        for key, lbl in self._group_form_labels.items():
+            lbl.setText(tr(f"gui.groups.lbl.{key}"))
+        self.group_extra_box.setTitle(tr("gui.groups.extra.title"))
+        self.group_extra_options_table.setHorizontalHeaderLabels(
+            [tr("gui.hosts.extra.col_key"), tr("gui.hosts.extra.col_val")]
+        )
+        self.btn_g_add_extra.setText(tr("gui.hosts.extra.add"))
+        self.btn_g_rm_extra.setText(tr("gui.hosts.extra.remove"))
+        self.btn_save_group.setText(tr("gui.groups.btn.save"))
+
+        # Identities tab
+        self.identities_table.setHorizontalHeaderLabels(
+            [
+                tr("gui.id.col.name"),
+                tr("gui.id.col.file"),
+                tr("gui.id.col.pubkey"),
+                tr("gui.id.col.source"),
+                tr("gui.id.col.active"),
+            ]
+        )
+        self.btn_id_scan.setText(tr("gui.id.btn.scan"))
+        self.btn_id_new.setText(tr("gui.id.btn.new"))
+        self.btn_id_toggle.setText(tr("gui.id.btn.toggle"))
+        self.btn_id_del.setText(tr("gui.id.btn.delete"))
+        self.id_details_box.setTitle(tr("gui.id.details.title"))
+        self.in_id_name.setPlaceholderText(tr("gui.id.ph.name"))
+        self.in_id_file.setPlaceholderText(tr("gui.id.ph.file"))
+        self.in_id_source.setPlaceholderText(tr("gui.id.ph.source"))
+        self.in_id_enabled.setText(tr("gui.id.cb.enabled"))
+        for key, lbl in self._id_form_labels.items():
+            lbl.setText(tr(f"gui.id.lbl.{key}"))
+        self.btn_save_id.setText(tr("gui.id.btn.save"))
+
+        # Preview tab
+        self.btn_preview_refresh.setText(tr("gui.preview.btn.refresh"))
+        self.btn_preview_write.setText(tr("gui.preview.btn.write"))
+        self.btn_preview_export.setText(tr("gui.preview.btn.export"))
+
     # ------------------------------------------------------------------
     # Refresh & Hilfsmethoden
     # ------------------------------------------------------------------
     def _set_status(self, message: str) -> None:
         dup_count = len(find_duplicate_groups(self.db, include_inactive=False))
-        summary = (
-            f"Hosts: {len(self.db.hosts)} | Gruppen: {len(self.db.groups)} | "
-            f"Identities: {len(self.db.identities)} | Dubletten: {dup_count}"
+        summary = tr(
+            "gui.status.summary",
+            hosts=len(self.db.hosts),
+            groups=len(self.db.groups),
+            identities=len(self.db.identities),
+            dups=dup_count,
         )
         self.statusBar().showMessage(f"{message}   —   {summary}")
 
@@ -731,7 +890,7 @@ class SSHCnfgrWindow(QMainWindow):
             combo.clear()
             groups = self.db.ordered_groups()
             if not groups:
-                combo.addItem("(keine Gruppen definiert)", None)
+                combo.addItem(tr("gui.hosts.bulk.no_groups"), None)
             else:
                 for group in groups:
                     combo.addItem(group.name, group.name)
@@ -762,11 +921,11 @@ class SSHCnfgrWindow(QMainWindow):
         has_group = self.bulk_group_combo.currentData() is not None
 
         if count == 0:
-            self.lbl_bulk_selection.setText("Keine Hosts markiert")
+            self.lbl_bulk_selection.setText(tr("gui.hosts.bulk.none"))
         elif count == 1:
-            self.lbl_bulk_selection.setText("1 Host markiert")
+            self.lbl_bulk_selection.setText(tr("gui.hosts.bulk.one"))
         else:
-            self.lbl_bulk_selection.setText(f"{count} Hosts markiert")
+            self.lbl_bulk_selection.setText(tr("gui.hosts.bulk.many", count=count))
 
         self.btn_bulk_enable.setEnabled(has_selection)
         self.btn_bulk_disable.setEnabled(has_selection)
@@ -786,23 +945,30 @@ class SSHCnfgrWindow(QMainWindow):
 
     def _update_dedup_badge(self) -> None:
         dup_count = len(find_duplicate_groups(self.db, include_inactive=False))
-        label = f"Dubletten ({dup_count})…" if dup_count else "Dubletten…"
+        label = (
+            tr("gui.hosts.btn.dedup_count", count=dup_count)
+            if dup_count
+            else tr("gui.hosts.btn.dedup")
+        )
         self.btn_host_dedup.setText(label)
 
     def _populate_identity_combo(self, combo: QComboBox, current_value: str | None) -> None:
         combo.blockSignals(True)
         try:
             combo.clear()
-            combo.addItem("(keine)", None)
+            combo.addItem(tr("common.none"), None)
             for identity in self.db.sorted_identities():
-                suffix = "" if identity.enabled else " (deaktiviert)"
+                suffix = "" if identity.enabled else tr("common.disabled_suffix")
                 combo.addItem(f"{identity.name}{suffix}", identity.name)
             if current_value:
                 idx = combo.findData(current_value)
                 if idx >= 0:
                     combo.setCurrentIndex(idx)
                 else:
-                    combo.addItem(f"{current_value} (unbekannt)", current_value)
+                    combo.addItem(
+                        f"{current_value}{tr('common.unknown_suffix')}",
+                        current_value,
+                    )
                     combo.setCurrentIndex(combo.count() - 1)
             else:
                 combo.setCurrentIndex(0)
@@ -876,7 +1042,7 @@ class SSHCnfgrWindow(QMainWindow):
                     _make_item(
                         user_text,
                         muted=user_muted,
-                        tooltip="Geerbt via Gruppe oder Host *" if user_muted else None,
+                        tooltip=tr("gui.hosts.tip.inherited_user") if user_muted else None,
                     ),
                 )
                 table.setItem(
@@ -885,7 +1051,7 @@ class SSHCnfgrWindow(QMainWindow):
                     _make_item(
                         port_text,
                         muted=port_muted,
-                        tooltip="Effektiver Port (Gruppe/Global/Default)" if port_muted else None,
+                        tooltip=tr("gui.hosts.tip.inherited_port") if port_muted else None,
                     ),
                 )
                 table.setItem(
@@ -897,7 +1063,10 @@ class SSHCnfgrWindow(QMainWindow):
                 table.setItem(
                     row,
                     7,
-                    _make_item("Ja" if host.enabled else "Nein", muted=not host.enabled),
+                    _make_item(
+                        tr("common.yes") if host.enabled else tr("common.no"),
+                        muted=not host.enabled,
+                    ),
                 )
 
             selection_model = table.selectionModel()
@@ -916,15 +1085,15 @@ class SSHCnfgrWindow(QMainWindow):
 
     def _describe_identity(self, host: HostEntry) -> tuple[str, bool, str | None]:
         if host.identity_file:
-            return host.identity_file, False, "Explizite IdentityFile am Host"
+            return host.identity_file, False, tr("gui.hosts.tip.id_file")
         if host.identity:
-            return host.identity, False, "Identity-Profil am Host"
+            return host.identity, False, tr("gui.hosts.tip.id_profile")
         resolved = self.db.resolve_identity_file(host)
         if resolved:
-            return resolved, True, "Geerbt via Gruppe oder Host *"
+            return resolved, True, tr("gui.hosts.tip.id_inherited")
         agent = self.db.resolve_identity_agent(host)
         if agent:
-            return f"agent:{agent}", True, "Effektiver IdentityAgent"
+            return f"agent:{agent}", True, tr("gui.hosts.tip.id_agent")
         return "", False, None
 
     def _refresh_groups_table(self) -> None:
@@ -972,7 +1141,10 @@ class SSHCnfgrWindow(QMainWindow):
                 table.setItem(
                     row,
                     4,
-                    _make_item("Ja" if identity.enabled else "Nein", muted=not identity.enabled),
+                    _make_item(
+                        tr("common.yes") if identity.enabled else tr("common.no"),
+                        muted=not identity.enabled,
+                    ),
                 )
             if selected_row >= 0:
                 table.selectRow(selected_row)
@@ -1004,7 +1176,7 @@ class SSHCnfgrWindow(QMainWindow):
         self.selected_host_id = None
         if len(selected_ids) > 1:
             self.lbl_host_effective.setText(
-                f"{len(selected_ids)} Hosts markiert — Sammel-Aktionen links oder Rechtsklick."
+                tr("gui.hosts.multi_selected_hint", count=len(selected_ids))
             )
 
     def _show_hosts_context_menu(self, pos: QPoint) -> None:
@@ -1014,19 +1186,19 @@ class SSHCnfgrWindow(QMainWindow):
         count = len(selected_ids)
         menu = QMenu(self)
 
-        act_enable = menu.addAction(f"Aktivieren ({count})")
+        act_enable = menu.addAction(tr("gui.hosts.ctx.enable", count=count))
         act_enable.triggered.connect(lambda: self.action_bulk_set_enabled(True))
 
-        act_disable = menu.addAction(f"Deaktivieren ({count})")
+        act_disable = menu.addAction(tr("gui.hosts.ctx.disable", count=count))
         act_disable.triggered.connect(lambda: self.action_bulk_set_enabled(False))
 
         menu.addSeparator()
 
         groups = self.db.ordered_groups()
         if groups:
-            add_menu = menu.addMenu("Zu Gruppe hinzufuegen")
-            primary_menu = menu.addMenu("Als 1. Gruppe setzen")
-            remove_menu = menu.addMenu("Aus Gruppe entfernen")
+            add_menu = menu.addMenu(tr("gui.hosts.ctx.add_group"))
+            primary_menu = menu.addMenu(tr("gui.hosts.ctx.primary_group"))
+            remove_menu = menu.addMenu(tr("gui.hosts.ctx.remove_group"))
             for group in groups:
                 g_name = group.name
                 a1 = add_menu.addAction(g_name)
@@ -1049,8 +1221,8 @@ class SSHCnfgrWindow(QMainWindow):
                 )
 
         identities = self.db.sorted_identities()
-        id_menu = menu.addMenu("Identity zuweisen")
-        act_clear_id = id_menu.addAction("(keine)")
+        id_menu = menu.addMenu(tr("gui.hosts.ctx.assign_identity"))
+        act_clear_id = id_menu.addAction(tr("common.none"))
         act_clear_id.triggered.connect(lambda: self.action_bulk_set_identity(None))
         for identity in identities:
             i_name = identity.name
@@ -1060,13 +1232,13 @@ class SSHCnfgrWindow(QMainWindow):
             )
 
         menu.addSeparator()
-        act_aliases = menu.addAction(f"Aliase generieren (USER.host) ({count})…")
+        act_aliases = menu.addAction(tr("gui.hosts.ctx.gen_aliases", count=count))
         act_aliases.triggered.connect(self.action_bulk_generate_aliases)
-        act_dns = menu.addAction(f"Per DNS anreichern (FQDN/IP) ({count})")
+        act_dns = menu.addAction(tr("gui.hosts.ctx.dns_enrich", count=count))
         act_dns.triggered.connect(self.action_bulk_dns_enrich)
 
         menu.addSeparator()
-        act_delete = menu.addAction(f"Loeschen ({count})…")
+        act_delete = menu.addAction(tr("gui.hosts.ctx.delete", count=count))
         act_delete.triggered.connect(self.action_delete_host)
 
         menu.exec(self.hosts_table.viewport().mapToGlobal(pos))
@@ -1104,7 +1276,7 @@ class SSHCnfgrWindow(QMainWindow):
             else "-"
         )
         self.lbl_host_effective.setText(
-            f"User: {eff_user} | Port: {eff_port} | Identity: {eff_id}"
+            tr("gui.hosts.eff_summary", user=eff_user, port=eff_port, identity=eff_id)
         )
 
         self.extra_options_table.setRowCount(0)
@@ -1119,7 +1291,7 @@ class SSHCnfgrWindow(QMainWindow):
             host = self.db.get_by_id(self.selected_host_id)
             if host is not None:
                 self._load_host_into_form(host)
-                self._set_status(f"Formular zurueckgesetzt: {host.name}")
+                self._set_status(tr("gui.hosts.status.reset", name=host.name))
                 return
         self.action_new_host()
 
@@ -1140,7 +1312,9 @@ class SSHCnfgrWindow(QMainWindow):
 
     def _pick_host_identity_file(self) -> None:
         start_dir = str(Path.home() / ".ssh")
-        selected, _ = QFileDialog.getOpenFileName(self, "IdentityFile auswaehlen", start_dir)
+        selected, _ = QFileDialog.getOpenFileName(
+            self, tr("gui.hosts.dlg.pick_identity"), start_dir
+        )
         if selected:
             self.in_host_identity_file.setText(selected)
 
@@ -1159,7 +1333,7 @@ class SSHCnfgrWindow(QMainWindow):
             try:
                 host.port = int(port_raw)
             except ValueError:
-                errors.append(f"Port ist keine Zahl: {port_raw}")
+                errors.append(tr("val.port_not_int", value=port_raw))
         else:
             host.port = None
 
@@ -1181,10 +1355,10 @@ class SSHCnfgrWindow(QMainWindow):
             if not key and not val:
                 continue
             if not key or not val:
-                errors.append(f"Extra-Option in Zeile {row + 1} ist unvollstaendig")
+                errors.append(tr("gui.hosts.err.extra_incomplete", row=row + 1))
                 continue
             if any(ch.isspace() for ch in key):
-                errors.append(f"Extra-Option '{key}' darf keine Leerzeichen enthalten")
+                errors.append(tr("gui.hosts.err.extra_spaces", key=key))
                 continue
             extra_options[key] = val
         host.extra_options = extra_options
@@ -1206,16 +1380,16 @@ class SSHCnfgrWindow(QMainWindow):
         self.in_host_groups.clear()
         self.in_host_tags.clear()
         self.in_host_enabled.setChecked(True)
-        self.lbl_host_effective.setText("Neuer Host")
+        self.lbl_host_effective.setText(tr("gui.hosts.new_host_lbl"))
         self.extra_options_table.setRowCount(0)
         self._update_bulk_controls()
         self.in_host_name_alias.setFocus()
-        self._set_status("Neuer Host: Felder ausfuellen und speichern")
+        self._set_status(tr("gui.hosts.status.new"))
 
     def action_save_host(self) -> None:
         candidate, errors = self._read_host_form()
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
 
         candidate_db = copy.deepcopy(self.db)
@@ -1228,7 +1402,7 @@ class SSHCnfgrWindow(QMainWindow):
 
         db_errors = candidate_db.validate()
         if db_errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(db_errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(db_errors))
             return
 
         if not self._commit_db(candidate_db):
@@ -1238,7 +1412,7 @@ class SSHCnfgrWindow(QMainWindow):
         self._selected_host_ids = {candidate.id}
         self._refresh_all()
         self._load_host_into_form(candidate)
-        self._set_status(f"Host gespeichert: {candidate.name}")
+        self._set_status(tr("gui.hosts.status.saved", name=candidate.name))
 
     def action_generate_single_alias(self) -> None:
         """Schlaegt fuer den aktuellen Host im Formular einen Alias USER.kurzname vor."""
@@ -1250,12 +1424,12 @@ class SSHCnfgrWindow(QMainWindow):
             item.strip() for item in self.in_host_groups.text().split(",") if item.strip()
         ]
         if not probe.host_name:
-            self._set_status("Bitte zuerst HostName eintragen")
+            self._set_status(tr("gui.hosts.status.enter_hostname"))
             return
 
         suggested = suggest_host_alias(probe, self.db)
         self.in_host_name_alias.setText(suggested)
-        self._set_status(f"Alias-Vorschlag: {suggested} (zum Uebernehmen Speichern klicken)")
+        self._set_status(tr("gui.hosts.status.alias_suggested", alias=suggested))
 
     def action_enrich_single_host(self) -> None:
         """Loest den HostName im Formular per DNS auf und ergaenzt FQDN & IP."""
@@ -1263,12 +1437,12 @@ class SSHCnfgrWindow(QMainWindow):
             return
         host_name = self.in_host_hostname.text().strip()
         if not host_name:
-            self._set_status("Bitte zuerst HostName eintragen")
+            self._set_status(tr("gui.hosts.status.enter_hostname"))
             return
 
         self.btn_enrich_single.setEnabled(False)
-        self.btn_enrich_single.setText("DNS…")
-        self._set_status(f"DNS-Abfrage fuer '{host_name}'…")
+        self.btn_enrich_single.setText(tr("gui.hosts.btn.dns_single_busy"))
+        self._set_status(tr("gui.hosts.status.dns_query", host=host_name))
 
         worker = _SingleDnsEnrichWorker(host_name, parent=self)
         worker.result_ready.connect(self._on_single_dns_enriched)
@@ -1279,13 +1453,13 @@ class SSHCnfgrWindow(QMainWindow):
     def _on_single_dns_enriched(self, fqdn: object, ip_addr: object) -> None:
         self._single_dns_worker = None
         self.btn_enrich_single.setEnabled(True)
-        self.btn_enrich_single.setText("DNS (FQDN/IP)")
+        self.btn_enrich_single.setText(tr("gui.hosts.btn.dns_single"))
 
         fqdn_str = str(fqdn) if isinstance(fqdn, str) and fqdn else None
         ip_str = str(ip_addr) if isinstance(ip_addr, str) and ip_addr else None
 
         if not fqdn_str and not ip_str:
-            self._set_status("DNS-Aufloesung fehlgeschlagen (Host nicht erreichbar / unbekannt)")
+            self._set_status(tr("gui.hosts.status.dns_failed"))
             return
 
         parts: list[str] = []
@@ -1295,31 +1469,33 @@ class SSHCnfgrWindow(QMainWindow):
         if ip_str:
             self.in_host_ip.setText(ip_str)
             parts.append(f"IP={ip_str}")
-        self._set_status(f"DNS ergaenzt: {', '.join(parts)} (zum Uebernehmen Speichern klicken)")
+        self._set_status(tr("gui.hosts.status.dns_added", parts=", ".join(parts)))
 
     def action_bulk_generate_aliases(self, *, skip_confirm: bool = False) -> None:
         """Benennt alle markierten Hosts nach dem Schema USER.kurzname (oder USER.ip) um."""
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Keine Hosts markiert")
+            self._set_status(tr("gui.hosts.status.none_selected"))
             return
 
         candidate_db, renames, errors = bulk_generate_aliases(self.db, target_ids)
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
         if not renames:
-            self._set_status("Alle markierten Hosts entsprechen bereits dem Schema USER.kurzname")
+            self._set_status(tr("gui.hosts.status.aliases_up_to_date"))
             return
 
         if not skip_confirm:
             preview_lines = [f"{old}  →  {new}" for old, new in renames[:8]]
             if len(renames) > 8:
-                preview_lines.append(f"… (+{len(renames) - 8} weitere)")
+                preview_lines.append(
+                    tr("gui.hosts.dlg.more_items", count=len(renames) - 8)
+                )
             answer = QMessageBox.question(
                 self,
-                "Aliase generieren",
-                f"{len(renames)} Host(s) nach Schema USER.kurzname umbenennen?\n\n"
+                tr("gui.hosts.dlg.aliases_title"),
+                tr("gui.hosts.dlg.aliases_prompt", count=len(renames))
                 + "\n".join(preview_lines),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes,
@@ -1336,7 +1512,7 @@ class SSHCnfgrWindow(QMainWindow):
             host = self.db.get_by_id(next(iter(target_ids)))
             if host is not None:
                 self._load_host_into_form(host)
-        self._set_status(f"{len(renames)} Host-Alias(e) generiert")
+        self._set_status(tr("gui.hosts.status.aliases_done", count=len(renames)))
 
     def action_bulk_dns_enrich(self) -> None:
         """Startet parallele DNS-Anreicherung (FQDN + IP) fuer alle markierten Hosts."""
@@ -1344,7 +1520,7 @@ class SSHCnfgrWindow(QMainWindow):
             return
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Keine Hosts markiert")
+            self._set_status(tr("gui.hosts.status.none_selected"))
             return
 
         targets = [copy.deepcopy(h) for h in self.db.hosts if h.id in target_ids]
@@ -1352,8 +1528,8 @@ class SSHCnfgrWindow(QMainWindow):
             return
 
         self.btn_bulk_dns_enrich.setEnabled(False)
-        self.btn_bulk_dns_enrich.setText("DNS laeuft…")
-        self._set_status(f"Reiche {len(targets)} Host(s) per DNS an (FQDN & IP)…")
+        self.btn_bulk_dns_enrich.setText(tr("gui.hosts.bulk.dns_running"))
+        self._set_status(tr("gui.hosts.status.bulk_dns_running", count=len(targets)))
 
         worker = _BulkDnsEnrichWorker(targets, target_ids, parent=self)
         worker.result_ready.connect(self._on_bulk_dns_enriched)
@@ -1363,7 +1539,7 @@ class SSHCnfgrWindow(QMainWindow):
 
     def _on_bulk_dns_enriched(self, target_ids: object, results: object) -> None:
         self._bulk_dns_worker = None
-        self.btn_bulk_dns_enrich.setText("DNS anreichern")
+        self.btn_bulk_dns_enrich.setText(tr("gui.hosts.bulk.dns_enrich"))
         self._update_bulk_controls()
 
         if not isinstance(target_ids, set) or not isinstance(results, dict):
@@ -1382,12 +1558,12 @@ class SSHCnfgrWindow(QMainWindow):
             results,
         )
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
 
         if updated == 0:
             self._set_status(
-                f"DNS-Anreicherung: keine Aenderungen ({unresolved} nicht aufloesbar)"
+                tr("gui.hosts.status.bulk_dns_unchanged", unresolved=unresolved)
             )
             return
 
@@ -1401,13 +1577,17 @@ class SSHCnfgrWindow(QMainWindow):
             if host is not None:
                 self._load_host_into_form(host)
         self._set_status(
-            f"DNS-Anreicherung: {updated} Host(s) aktualisiert ({unresolved} nicht aufloesbar)"
+            tr(
+                "gui.hosts.status.bulk_dns_done",
+                updated=updated,
+                unresolved=unresolved,
+            )
         )
 
     def action_toggle_host_enabled(self) -> None:
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Kein Host ausgewaehlt")
+            self._set_status(tr("gui.hosts.status.no_host"))
             return
 
         candidate_db = copy.deepcopy(self.db)
@@ -1426,21 +1606,29 @@ class SSHCnfgrWindow(QMainWindow):
         self._refresh_all()
         if len(target_ids) == 1 and last_host is not None:
             self._load_host_into_form(last_host)
-            self._set_status(f"Host '{last_host.name}' aktiv={last_host.enabled}")
+            self._set_status(
+                tr(
+                    "gui.hosts.status.toggled_one",
+                    name=last_host.name,
+                    enabled=last_host.enabled,
+                )
+            )
         else:
-            self._set_status(f"{changed} Host(s) umgeschaltet")
+            self._set_status(tr("gui.hosts.status.toggled_many", count=changed))
 
     def action_bulk_set_enabled(self, enabled: bool) -> None:
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Keine Hosts markiert")
+            self._set_status(tr("gui.hosts.status.none_selected"))
             return
 
         candidate_db = copy.deepcopy(self.db)
         changed = candidate_db.bulk_set_enabled(target_ids, enabled)
         if changed == 0:
-            state = "aktiv" if enabled else "inaktiv"
-            self._set_status(f"Alle {len(target_ids)} markierten Hosts sind bereits {state}")
+            state = tr("common.active") if enabled else tr("common.inactive")
+            self._set_status(
+                tr("gui.hosts.status.all_already_state", count=len(target_ids), state=state)
+            )
             return
 
         if not self._commit_db(candidate_db):
@@ -1452,8 +1640,10 @@ class SSHCnfgrWindow(QMainWindow):
             host = self.db.get_by_id(next(iter(target_ids)))
             if host is not None:
                 self._load_host_into_form(host)
-        verb = "aktiviert" if enabled else "deaktiviert"
-        self._set_status(f"{changed} Host(s) {verb}")
+        status_key = (
+            "gui.hosts.status.bulk_enabled" if enabled else "gui.hosts.status.bulk_disabled"
+        )
+        self._set_status(tr(status_key, count=changed))
 
     def action_bulk_add_group(
         self,
@@ -1463,12 +1653,12 @@ class SSHCnfgrWindow(QMainWindow):
     ) -> None:
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Keine Hosts markiert")
+            self._set_status(tr("gui.hosts.status.none_selected"))
             return
 
         chosen = group_name if group_name is not None else self.bulk_group_combo.currentData()
         if not chosen:
-            self._set_status("Bitte zuerst im Gruppen-Tab eine Gruppe anlegen")
+            self._set_status(tr("gui.hosts.status.create_group_first"))
             return
         chosen_name = str(chosen)
 
@@ -1476,11 +1666,11 @@ class SSHCnfgrWindow(QMainWindow):
         changed = candidate_db.bulk_add_group(target_ids, chosen_name, as_primary=as_primary)
         errors = candidate_db.validate()
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
 
         if changed == 0:
-            self._set_status(f"Markierte Hosts sind bereits in Gruppe '{chosen_name}'")
+            self._set_status(tr("gui.hosts.status.already_in_group", group=chosen_name))
             return
 
         if not self._commit_db(candidate_db):
@@ -1492,25 +1682,29 @@ class SSHCnfgrWindow(QMainWindow):
             host = self.db.get_by_id(next(iter(target_ids)))
             if host is not None:
                 self._load_host_into_form(host)
-        detail = "als 1. Gruppe gesetzt" if as_primary else "zugewiesen"
-        self._set_status(f"{changed} Host(s): Gruppe '{chosen_name}' {detail}")
+        status_key = (
+            "gui.hosts.status.group_set_primary"
+            if as_primary
+            else "gui.hosts.status.group_assigned"
+        )
+        self._set_status(tr(status_key, count=changed, group=chosen_name))
 
     def action_bulk_remove_group(self, *, group_name: str | None = None) -> None:
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Keine Hosts markiert")
+            self._set_status(tr("gui.hosts.status.none_selected"))
             return
 
         chosen = group_name if group_name is not None else self.bulk_group_combo.currentData()
         if not chosen:
-            self._set_status("Keine Gruppe ausgewaehlt")
+            self._set_status(tr("gui.hosts.status.no_group_selected"))
             return
         chosen_name = str(chosen)
 
         candidate_db = copy.deepcopy(self.db)
         changed = candidate_db.bulk_remove_group(target_ids, chosen_name)
         if changed == 0:
-            self._set_status(f"Keiner der markierten Hosts war in Gruppe '{chosen_name}'")
+            self._set_status(tr("gui.hosts.status.none_in_group", group=chosen_name))
             return
 
         if not self._commit_db(candidate_db):
@@ -1522,23 +1716,25 @@ class SSHCnfgrWindow(QMainWindow):
             host = self.db.get_by_id(next(iter(target_ids)))
             if host is not None:
                 self._load_host_into_form(host)
-        self._set_status(f"{changed} Host(s) aus Gruppe '{chosen_name}' entfernt")
+        self._set_status(
+            tr("gui.hosts.status.removed_from_group", count=changed, group=chosen_name)
+        )
 
     def action_bulk_set_identity(self, identity_name: str | None) -> None:
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Keine Hosts markiert")
+            self._set_status(tr("gui.hosts.status.none_selected"))
             return
 
         candidate_db = copy.deepcopy(self.db)
         changed = candidate_db.bulk_set_identity(target_ids, identity_name)
         errors = candidate_db.validate()
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
 
         if changed == 0:
-            self._set_status("Keine Aenderung noetig")
+            self._set_status(tr("gui.hosts.status.no_change_needed"))
             return
 
         if not self._commit_db(candidate_db):
@@ -1550,13 +1746,13 @@ class SSHCnfgrWindow(QMainWindow):
             host = self.db.get_by_id(next(iter(target_ids)))
             if host is not None:
                 self._load_host_into_form(host)
-        label = identity_name or "(keine)"
-        self._set_status(f"{changed} Host(s): Identity '{label}' gesetzt")
+        label = identity_name or tr("common.none")
+        self._set_status(tr("gui.hosts.status.identity_assigned", count=changed, label=label))
 
     def action_delete_host(self) -> None:
         target_ids = set(self.selected_host_ids())
         if not target_ids:
-            self._set_status("Kein Host ausgewaehlt")
+            self._set_status(tr("gui.hosts.status.no_host"))
             return
 
         targets = [h for h in self.db.hosts if h.id in target_ids]
@@ -1565,14 +1761,22 @@ class SSHCnfgrWindow(QMainWindow):
 
         if len(targets) == 1:
             host = targets[0]
-            prompt = f"Host '{host.name}' ({host.host_name}) wirklich loeschen?"
-            title = "Host loeschen"
+            prompt = tr(
+                "gui.hosts.dlg.delete_one_prompt",
+                name=host.name,
+                host_name=host.host_name,
+            )
+            title = tr("gui.hosts.dlg.delete_one_title")
         else:
             preview = ", ".join(h.name for h in targets[:6])
             if len(targets) > 6:
                 preview += f", … (+{len(targets) - 6})"
-            prompt = f"{len(targets)} markierte Hosts wirklich loeschen?\n\n{preview}"
-            title = "Mehrere Hosts loeschen"
+            prompt = tr(
+                "gui.hosts.dlg.delete_many_prompt",
+                count=len(targets),
+                preview=preview,
+            )
+            title = tr("gui.hosts.dlg.delete_many_title")
 
         answer = QMessageBox.question(
             self,
@@ -1591,7 +1795,7 @@ class SSHCnfgrWindow(QMainWindow):
 
         self.action_new_host()
         self._refresh_all()
-        self._set_status(f"{removed} Host(s) geloescht")
+        self._set_status(tr("gui.hosts.status.deleted", count=removed))
 
     # ------------------------------------------------------------------
     # Gruppen-Aktionen
@@ -1649,7 +1853,9 @@ class SSHCnfgrWindow(QMainWindow):
         self.selected_group_name = moved_group.name
         self._refresh_all()
         self._load_group_into_form(moved_group)
-        self._set_status(f"Gruppe '{moved_group.name}' auf Position {to_row + 1} verschoben")
+        self._set_status(
+            tr("gui.groups.status.moved", name=moved_group.name, pos=to_row + 1)
+        )
 
     def _selected_group_row(self) -> int | None:
         selected_rows = self.groups_table.selectionModel().selectedRows()
@@ -1694,7 +1900,7 @@ class SSHCnfgrWindow(QMainWindow):
             try:
                 port = int(port_raw)
             except ValueError:
-                form_errors.append(f"Port ist keine Zahl: {port_raw}")
+                form_errors.append(tr("val.port_not_int", value=port_raw))
 
         extra_options: dict[str, str] = {}
         for row in range(self.group_extra_options_table.rowCount()):
@@ -1705,15 +1911,15 @@ class SSHCnfgrWindow(QMainWindow):
             if not key and not val:
                 continue
             if not key or not val:
-                form_errors.append(f"Gruppen-Option in Zeile {row + 1} ist unvollstaendig")
+                form_errors.append(tr("gui.groups.err.extra_incomplete", row=row + 1))
                 continue
             if any(ch.isspace() for ch in key):
-                form_errors.append(f"Gruppen-Option '{key}' darf keine Leerzeichen enthalten")
+                form_errors.append(tr("gui.groups.err.extra_spaces", key=key))
                 continue
             extra_options[key] = val
 
         if form_errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(form_errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(form_errors))
             return
 
         candidate_db = copy.deepcopy(self.db)
@@ -1747,7 +1953,7 @@ class SSHCnfgrWindow(QMainWindow):
 
         errors = candidate_db.validate()
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
 
         if not self._commit_db(candidate_db):
@@ -1755,21 +1961,21 @@ class SSHCnfgrWindow(QMainWindow):
 
         self.selected_group_name = name
         self._refresh_all()
-        self._set_status(f"Gruppe gespeichert: {name}")
+        self._set_status(tr("gui.groups.status.saved", name=name))
 
     def action_delete_group(self) -> None:
         if not self.selected_group_name:
-            self._set_status("Keine Gruppe ausgewaehlt")
+            self._set_status(tr("gui.hosts.status.no_group_selected"))
             return
         name = self.selected_group_name
         affected = [h.name for h in self.db.hosts if name in h.groups]
         details = (
-            f"\nDie Zuordnung wird bei {len(affected)} Host(s) entfernt." if affected else ""
+            tr("gui.groups.dlg.delete_affected", count=len(affected)) if affected else ""
         )
         answer = QMessageBox.question(
             self,
-            "Gruppe loeschen",
-            f"Gruppe '{name}' wirklich loeschen?{details}",
+            tr("gui.groups.dlg.delete_title"),
+            tr("gui.groups.dlg.delete_prompt", name=name, details=details),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -1786,7 +1992,7 @@ class SSHCnfgrWindow(QMainWindow):
 
         self.action_new_group()
         self._refresh_all()
-        self._set_status(f"Gruppe geloescht: {name}")
+        self._set_status(tr("gui.groups.status.deleted", name=name))
 
     # ------------------------------------------------------------------
     # Identity-Aktionen
@@ -1810,7 +2016,9 @@ class SSHCnfgrWindow(QMainWindow):
 
     def _pick_profile_identity_file(self) -> None:
         start_dir = str(Path.home() / ".ssh")
-        selected, _ = QFileDialog.getOpenFileName(self, "Key-Datei auswaehlen", start_dir)
+        selected, _ = QFileDialog.getOpenFileName(
+            self, tr("gui.id.dlg.pick_key"), start_dir
+        )
         if selected:
             self.in_id_file.setText(selected)
             if not self.in_id_name.text().strip():
@@ -1862,7 +2070,7 @@ class SSHCnfgrWindow(QMainWindow):
 
         errors = candidate_db.validate()
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
 
         if not self._commit_db(candidate_db):
@@ -1870,11 +2078,11 @@ class SSHCnfgrWindow(QMainWindow):
 
         self.selected_identity_name = name
         self._refresh_all()
-        self._set_status(f"Identity gespeichert: {name}")
+        self._set_status(tr("gui.id.status.saved", name=name))
 
     def action_toggle_identity_enabled(self) -> None:
         if not self.selected_identity_name:
-            self._set_status("Keine Identity ausgewaehlt")
+            self._set_status(tr("gui.id.status.none"))
             return
         candidate_db = copy.deepcopy(self.db)
         identity = candidate_db.get_identity_by_name(self.selected_identity_name)
@@ -1887,17 +2095,19 @@ class SSHCnfgrWindow(QMainWindow):
 
         self.in_id_enabled.setChecked(identity.enabled)
         self._refresh_all()
-        self._set_status(f"Identity '{identity.name}' aktiv={identity.enabled}")
+        self._set_status(
+            tr("gui.id.status.toggled", name=identity.name, enabled=identity.enabled)
+        )
 
     def action_delete_identity(self) -> None:
         if not self.selected_identity_name:
-            self._set_status("Keine Identity ausgewaehlt")
+            self._set_status(tr("gui.id.status.none"))
             return
         name = self.selected_identity_name
         answer = QMessageBox.question(
             self,
-            "Identity loeschen",
-            f"Identity '{name}' wirklich loeschen? Referenzen in Hosts/Gruppen werden geleert.",
+            tr("gui.id.dlg.delete_title"),
+            tr("gui.id.dlg.delete_prompt", name=name),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -1918,7 +2128,7 @@ class SSHCnfgrWindow(QMainWindow):
 
         self.action_new_identity()
         self._refresh_all()
-        self._set_status(f"Identity geloescht: {name}")
+        self._set_status(tr("gui.id.status.deleted", name=name))
 
     def action_scan_identities(self) -> None:
         discovered = discover_ssh_identities()
@@ -1926,14 +2136,19 @@ class SSHCnfgrWindow(QMainWindow):
         created, updated = merge_discovered_identities(candidate_db, discovered)
         errors = candidate_db.validate()
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
         if not self._commit_db(candidate_db):
             return
 
         self._refresh_all()
         self._set_status(
-            f"Identity-Scan: gefunden={len(discovered)}, neu={created}, aktualisiert={updated}"
+            tr(
+                "gui.id.status.scanned",
+                discovered=len(discovered),
+                created=created,
+                updated=updated,
+            )
         )
 
     # ------------------------------------------------------------------
@@ -1943,7 +2158,7 @@ class SSHCnfgrWindow(QMainWindow):
         try:
             save_database(candidate_db)
         except OSError as exc:
-            QMessageBox.critical(self, "Speicherfehler", str(exc))
+            QMessageBox.critical(self, tr("gui.dlg.save_error"), str(exc))
             return False
         self.db = candidate_db
         return True
@@ -1952,7 +2167,7 @@ class SSHCnfgrWindow(QMainWindow):
         start_dir = str(Path.home() / ".ssh")
         selected, _ = QFileDialog.getOpenFileName(
             self,
-            "OpenSSH-Config importieren",
+            tr("gui.dlg.import_select"),
             start_dir,
         )
         if not selected:
@@ -1961,10 +2176,8 @@ class SSHCnfgrWindow(QMainWindow):
         if self.db.hosts:
             answer = QMessageBox.question(
                 self,
-                "Import bestaetigen",
-                "Der Import ersetzt die aktuelle Host-Datenbank "
-                "(vorher wird automatisch ein Zeitstempel-Backup von hosts.toml erstellt). "
-                "Fortfahren?",
+                tr("gui.dlg.import_confirm_title"),
+                tr("gui.dlg.import_confirm_body"),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -1974,12 +2187,14 @@ class SSHCnfgrWindow(QMainWindow):
         try:
             imported_db, report = import_ssh_config(Path(selected))
         except OSError as exc:
-            QMessageBox.critical(self, "Importfehler", str(exc))
+            QMessageBox.critical(self, tr("gui.dlg.import_error"), str(exc))
             return
 
         errors = imported_db.validate()
         if errors:
-            QMessageBox.warning(self, "Import-Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(
+                self, tr("gui.dlg.import_validation_error"), "\n".join(errors)
+            )
             return
 
         if not self._commit_db(imported_db):
@@ -1988,14 +2203,16 @@ class SSHCnfgrWindow(QMainWindow):
         self.action_new_host()
         self._refresh_all()
         warning_text = (
-            "\n\nWarnungen:\n- " + "\n- ".join(report.warnings[:10]) if report.warnings else ""
+            tr("gui.dlg.import_warnings", warnings="\n- ".join(report.warnings[:10]))
+            if report.warnings
+            else ""
         )
         QMessageBox.information(
             self,
-            "Import abgeschlossen",
+            tr("gui.dlg.import_done"),
             f"{report.summary()}{warning_text}",
         )
-        self._set_status(f"Import ok: {report.summary()}")
+        self._set_status(tr("gui.status.import_ok", summary=report.summary()))
 
     def action_generate_config(self) -> None:
         self._write_config_to(GENERATED_CONFIG_PATH)
@@ -2003,7 +2220,7 @@ class SSHCnfgrWindow(QMainWindow):
     def action_export_config_as(self) -> None:
         selected, _ = QFileDialog.getSaveFileName(
             self,
-            "OpenSSH-Config exportieren",
+            tr("gui.dlg.export_select"),
             str(GENERATED_CONFIG_PATH),
         )
         if selected:
@@ -2012,16 +2229,16 @@ class SSHCnfgrWindow(QMainWindow):
     def _write_config_to(self, output_path: Path) -> None:
         errors = self.db.validate()
         if errors:
-            QMessageBox.warning(self, "Validierungsfehler", "\n".join(errors))
+            QMessageBox.warning(self, tr("gui.dlg.validation_error"), "\n".join(errors))
             return
         try:
             target = write_generated_config(self.db, output=output_path)
         except OSError as exc:
-            QMessageBox.critical(self, "Fehler beim Generieren", str(exc))
+            QMessageBox.critical(self, tr("gui.dlg.generate_error"), str(exc))
             return
 
         self._refresh_preview()
-        self._set_status(f"Config generiert: {target}")
+        self._set_status(tr("gui.status.generated", target=target))
 
     def action_open_dedup(self) -> None:
         dialog = DuplicateReviewDialog(self.db, parent=self)
@@ -2036,4 +2253,4 @@ class SSHCnfgrWindow(QMainWindow):
             else:
                 self._load_host_into_form(selected)
             self._refresh_all()
-            self._set_status("Dubletten-Aenderungen uebernommen")
+            self._set_status(tr("gui.status.dedup_applied"))

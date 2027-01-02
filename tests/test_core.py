@@ -163,7 +163,7 @@ class ImporterTests(unittest.TestCase):
         self.assertEqual(db.global_options.get("Include"), "~/.ssh/config.d/*")
         self.assertEqual(db.global_options.get("ServerAliveInterval"), "30")
         self.assertEqual(db.global_options.get("IdentityFile"), "~/.ssh/id_default")
-        self.assertTrue(any("Match-Block" in w for w in report.warnings))
+        self.assertTrue(any("Match" in w for w in report.warnings))
 
     def test_import_handles_utf8_bom_crlf_and_quoted_identity_file(self) -> None:
         from sshcnfgr.importer import import_ssh_config
@@ -373,12 +373,14 @@ class GeneratorAndStoreTests(unittest.TestCase):
     def test_host_ip_roundtrip_toml_config_import_and_dedup_merge(self) -> None:
         from sshcnfgr.dedup import DuplicateGroup, build_merged_host
         from sshcnfgr.generator import generate_config
+        from sshcnfgr.i18n import tr
         from sshcnfgr.importer import import_ssh_config
         from sshcnfgr.store import load_database, save_database
 
         # Validierung lehnt ungueltige IP-Adressen ab.
         invalid_host = HostEntry(id="bad", name="bad", host_name="app.intern", ip="not-an-ip")
-        self.assertTrue(any("keine gueltige IP-Adresse" in err for err in invalid_host.validate()))
+        expected_ip_err = tr("val.host.ip_invalid", ip="not-an-ip")
+        self.assertIn(expected_ip_err, invalid_host.validate())
 
         db = HostDatabase(
             hosts=[

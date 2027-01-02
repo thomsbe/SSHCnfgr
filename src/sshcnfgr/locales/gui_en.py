@@ -1,0 +1,285 @@
+"""English translations for the Qt6 GUI (main_window.py and dedup_dialog.py)."""
+
+from __future__ import annotations
+
+EN: dict[str, str] = {
+    # Window & Menus
+    "gui.window_title": "SSHCnfgr — SSH Config Manager",
+    "gui.menu.file": "&File",
+    "gui.menu.tools": "&Tools",
+    "gui.menu.language": "&Language",
+    "gui.act.import": "&Import SSH Config…",
+    "gui.act.generate": "&Generate Config",
+    "gui.act.export_as": "&Export Config As…",
+    "gui.act.quit": "&Quit",
+    "gui.act.dedup": "Check &Duplicates…",
+    "gui.act.scan_identities": "&Scan Identities from ~/.ssh",
+    "gui.lang.auto": "Automatic (System)",
+    "gui.lang.de": "Deutsch",
+    "gui.lang.en": "English",
+    "gui.toolbar.main": "Main Actions",
+    "gui.tab.hosts": "Hosts",
+    "gui.tab.groups": "Groups",
+    "gui.tab.identities": "Identities",
+    "gui.tab.preview": "Config Preview",
+    "gui.status.ready": "Ready",
+    "gui.status.summary": (
+        "Hosts: {hosts} | Groups: {groups} | Identities: {identities} | Duplicates: {dups}"
+    ),
+    "gui.status.lang_changed": "Language switched: {lang}",
+    # Hosts tab
+    "gui.hosts.search_ph": "Search (alias, HostName, IP, user, group, tag)…",
+    "gui.hosts.only_active": "Active only",
+    "gui.hosts.col.alias": "Alias",
+    "gui.hosts.col.hostname": "HostName",
+    "gui.hosts.col.ip": "IP",
+    "gui.hosts.col.user": "User",
+    "gui.hosts.col.port": "Port",
+    "gui.hosts.col.identity": "Identity",
+    "gui.hosts.col.groups": "Groups",
+    "gui.hosts.col.active": "Active",
+    "gui.hosts.btn.new": "New",
+    "gui.hosts.btn.toggle": "Toggle Active",
+    "gui.hosts.btn.delete": "Delete",
+    "gui.hosts.btn.dedup": "Duplicates…",
+    "gui.hosts.btn.dedup_count": "Duplicates ({count})…",
+    "gui.hosts.bulk.title": "Bulk Actions (Ctrl/Shift-Click, Ctrl+A)",
+    "gui.hosts.bulk.none": "No hosts selected",
+    "gui.hosts.bulk.one": "1 host selected",
+    "gui.hosts.bulk.many": "{count} hosts selected",
+    "gui.hosts.bulk.no_groups": "(no groups defined)",
+    "gui.hosts.bulk.add_group": "+ Group",
+    "gui.hosts.bulk.add_group_tip": "Add selected hosts to the chosen group",
+    "gui.hosts.bulk.primary_group": "Set as 1st Group",
+    "gui.hosts.bulk.primary_group_tip": (
+        "Set chosen group as first/primary group (controls ordering in VS Code)"
+    ),
+    "gui.hosts.bulk.remove_group": "- Group",
+    "gui.hosts.bulk.remove_group_tip": "Remove selected hosts from the chosen group",
+    "gui.hosts.bulk.enable_all": "Enable All",
+    "gui.hosts.bulk.disable_all": "Disable All",
+    "gui.hosts.bulk.aliases": "Generate Aliases",
+    "gui.hosts.bulk.aliases_tip": (
+        "Renames selected hosts to USER.shortname (or USER.ip)"
+    ),
+    "gui.hosts.bulk.dns_enrich": "Enrich via DNS",
+    "gui.hosts.bulk.dns_enrich_tip": (
+        "Adds full FQDN (for short names/IPs) and IP address via DNS"
+    ),
+    "gui.hosts.bulk.dns_running": "DNS running…",
+    "gui.hosts.details.title": "Host Details",
+    "gui.hosts.ph.alias": "e.g. baer.sdvdmg-mongodb",
+    "gui.hosts.btn.gen_alias": "Generate Name",
+    "gui.hosts.btn.gen_alias_tip": (
+        "Generates alias in USER.shortname (or USER.ip) format for OpenSSH & VS Code"
+    ),
+    "gui.hosts.ph.hostname": "FQDN or IP",
+    "gui.hosts.btn.dns_single": "DNS (FQDN/IP)",
+    "gui.hosts.btn.dns_single_tip": (
+        "Resolves HostName via DNS: fills full FQDN and IP address"
+    ),
+    "gui.hosts.btn.dns_single_busy": "DNS…",
+    "gui.hosts.ph.ip": "optional (e.g. resolved via DNS, written as # IP: in config)",
+    "gui.hosts.ph.user": "optional (empty = Group/Global/System)",
+    "gui.hosts.ph.port": "optional (empty = 22 / Group / Global)",
+    "gui.hosts.ph.identity_file": "optional direct key path",
+    "gui.hosts.tip.pick_key": "Select key file",
+    "gui.hosts.ph.groups": (
+        "Comma-separated, e.g. prod, db (first group controls ordering)"
+    ),
+    "gui.hosts.ph.tags": "Comma-separated, e.g. k8s, web",
+    "gui.hosts.cb.enabled": "Active (include in generated OpenSSH config)",
+    "gui.hosts.lbl.alias": "Alias (Host):",
+    "gui.hosts.lbl.hostname": "HostName:",
+    "gui.hosts.lbl.ip": "IP (Info):",
+    "gui.hosts.lbl.user": "User:",
+    "gui.hosts.lbl.port": "Port:",
+    "gui.hosts.lbl.identity": "Identity Profile:",
+    "gui.hosts.lbl.identity_file": "IdentityFile:",
+    "gui.hosts.lbl.groups": "Groups:",
+    "gui.hosts.lbl.tags": "Tags:",
+    "gui.hosts.lbl.effective": "Effective:",
+    "gui.hosts.extra.title": "Extra SSH Options (e.g. ProxyJump, IdentityAgent)",
+    "gui.hosts.extra.col_key": "Directive",
+    "gui.hosts.extra.col_val": "Value",
+    "gui.hosts.extra.add": "+ Option",
+    "gui.hosts.extra.remove": "- Remove",
+    "gui.hosts.btn.save": "Save",
+    "gui.hosts.btn.reset": "Reset",
+    "gui.hosts.tip.inherited_user": "Inherited via Group or Host *",
+    "gui.hosts.tip.inherited_port": "Effective port (Group/Global/Default)",
+    "gui.hosts.tip.id_file": "Explicit IdentityFile on host",
+    "gui.hosts.tip.id_profile": "Identity profile on host",
+    "gui.hosts.tip.id_inherited": "Inherited via Group or Host *",
+    "gui.hosts.tip.id_agent": "Effective IdentityAgent",
+    "gui.hosts.multi_selected_hint": (
+        "{count} hosts selected — use Bulk Actions on the left or right-click."
+    ),
+    "gui.hosts.ctx.enable": "Enable ({count})",
+    "gui.hosts.ctx.disable": "Disable ({count})",
+    "gui.hosts.ctx.add_group": "Add to Group",
+    "gui.hosts.ctx.primary_group": "Set as 1st Group",
+    "gui.hosts.ctx.remove_group": "Remove from Group",
+    "gui.hosts.ctx.assign_identity": "Assign Identity",
+    "gui.hosts.ctx.gen_aliases": "Generate Aliases (USER.host) ({count})…",
+    "gui.hosts.ctx.dns_enrich": "Enrich via DNS (FQDN/IP) ({count})",
+    "gui.hosts.ctx.delete": "Delete ({count})…",
+    "gui.hosts.eff_summary": "User: {user} | Port: {port} | Identity: {identity}",
+    "gui.hosts.new_host_lbl": "New Host",
+    "gui.hosts.dlg.pick_identity": "Select IdentityFile",
+    "gui.hosts.err.extra_incomplete": "Extra option in row {row} is incomplete",
+    "gui.hosts.err.extra_spaces": "Extra option '{key}' must not contain whitespace",
+    "gui.hosts.status.reset": "Form reset: {name}",
+    "gui.hosts.status.new": "New host: fill fields and save",
+    "gui.hosts.status.saved": "Host saved: {name}",
+    "gui.hosts.status.enter_hostname": "Please enter HostName first",
+    "gui.hosts.status.alias_suggested": (
+        "Suggested alias: {alias} (click Save to apply)"
+    ),
+    "gui.hosts.status.dns_query": "DNS lookup for '{host}'…",
+    "gui.hosts.status.dns_failed": (
+        "DNS lookup failed (host unreachable / unknown)"
+    ),
+    "gui.hosts.status.dns_added": "DNS enriched: {parts} (click Save to apply)",
+    "gui.hosts.status.none_selected": "No hosts selected",
+    "gui.hosts.status.aliases_up_to_date": (
+        "All selected hosts already match the USER.shortname schema"
+    ),
+    "gui.hosts.dlg.aliases_title": "Generate Aliases",
+    "gui.hosts.dlg.aliases_prompt": "Rename {count} host(s) to USER.shortname?\n\n",
+    "gui.hosts.dlg.more_items": "… (+{count} more)",
+    "gui.hosts.status.aliases_done": "Generated {count} host alias(es)",
+    "gui.hosts.status.bulk_dns_running": "Enriching {count} host(s) via DNS (FQDN & IP)…",
+    "gui.hosts.status.bulk_dns_unchanged": (
+        "DNS enrichment: no changes ({unresolved} unresolved)"
+    ),
+    "gui.hosts.status.bulk_dns_done": (
+        "DNS enrichment: {updated} host(s) updated ({unresolved} unresolved)"
+    ),
+    "gui.hosts.status.no_host": "No host selected",
+    "gui.hosts.status.toggled_one": "Host '{name}' active={enabled}",
+    "gui.hosts.status.toggled_many": "Toggled {count} host(s)",
+    "gui.hosts.status.all_already_state": "All {count} selected hosts are already {state}",
+    "gui.hosts.status.bulk_enabled": "Enabled {count} host(s)",
+    "gui.hosts.status.bulk_disabled": "Disabled {count} host(s)",
+    "gui.hosts.status.create_group_first": "Please create a group in the Groups tab first",
+    "gui.hosts.status.already_in_group": "Selected hosts are already in group '{group}'",
+    "gui.hosts.status.group_set_primary": "{count} host(s): set '{group}' as 1st group",
+    "gui.hosts.status.group_assigned": "{count} host(s): assigned to group '{group}'",
+    "gui.hosts.status.no_group_selected": "No group selected",
+    "gui.hosts.status.none_in_group": "None of the selected hosts were in group '{group}'",
+    "gui.hosts.status.removed_from_group": "Removed {count} host(s) from group '{group}'",
+    "gui.hosts.status.no_change_needed": "No change needed",
+    "gui.hosts.status.identity_assigned": "{count} host(s): assigned identity '{label}'",
+    "gui.hosts.dlg.delete_one_title": "Delete Host",
+    "gui.hosts.dlg.delete_one_prompt": "Really delete host '{name}' ({host_name})?",
+    "gui.hosts.dlg.delete_many_title": "Delete Multiple Hosts",
+    "gui.hosts.dlg.delete_many_prompt": "Really delete {count} selected hosts?\n\n{preview}",
+    "gui.hosts.status.deleted": "Deleted {count} host(s)",
+    # Groups tab
+    "gui.groups.hint": (
+        "Tip: Reorder groups via drag & drop (or ▲ / ▼) — determines the order "
+        "in config.generated and VS Code."
+    ),
+    "gui.groups.col.num": "#",
+    "gui.groups.col.group": "Group",
+    "gui.groups.col.desc": "Description",
+    "gui.groups.col.identity": "Identity",
+    "gui.groups.col.user": "User",
+    "gui.groups.col.port": "Port",
+    "gui.groups.col.extra": "Extra",
+    "gui.groups.col.hosts": "Hosts",
+    "gui.groups.btn.new": "New Group",
+    "gui.groups.btn.up": "▲ Up",
+    "gui.groups.btn.down": "▼ Down",
+    "gui.groups.btn.delete": "Delete",
+    "gui.groups.details.title": "Group Details & Match Defaults",
+    "gui.groups.ph.name": "e.g. prod",
+    "gui.groups.ph.desc": "optional description",
+    "gui.groups.ph.user": "optional default user for Match rule",
+    "gui.groups.ph.port": "optional default port (1-65535)",
+    "gui.groups.lbl.name": "Name:",
+    "gui.groups.lbl.desc": "Description:",
+    "gui.groups.lbl.identity": "Default Identity:",
+    "gui.groups.lbl.user": "Default User:",
+    "gui.groups.lbl.port": "Default Port:",
+    "gui.groups.extra.title": (
+        "Group Extra Options (Match originalhost, e.g. IdentitiesOnly, ProxyJump)"
+    ),
+    "gui.groups.btn.save": "Save Group",
+    "gui.groups.err.extra_incomplete": "Group option in row {row} is incomplete",
+    "gui.groups.err.extra_spaces": "Group option '{key}' must not contain whitespace",
+    "gui.groups.status.moved": "Moved group '{name}' to position {pos}",
+    "gui.groups.status.saved": "Group saved: {name}",
+    "gui.groups.dlg.delete_title": "Delete Group",
+    "gui.groups.dlg.delete_prompt": "Really delete group '{name}'?{details}",
+    "gui.groups.dlg.delete_affected": "\nGroup assignment will be removed from {count} host(s).",
+    "gui.groups.status.deleted": "Group deleted: {name}",
+    # Identities tab
+    "gui.id.col.name": "Name",
+    "gui.id.col.file": "IdentityFile",
+    "gui.id.col.pubkey": "Public Key",
+    "gui.id.col.source": "Source",
+    "gui.id.col.active": "Active",
+    "gui.id.btn.scan": "Scan ~/.ssh",
+    "gui.id.btn.new": "New",
+    "gui.id.btn.toggle": "Toggle Active",
+    "gui.id.btn.delete": "Delete",
+    "gui.id.details.title": "Identity Profile",
+    "gui.id.ph.name": "e.g. id_ed25519",
+    "gui.id.ph.file": "Path to key file",
+    "gui.id.ph.source": "manual / local-ssh",
+    "gui.id.cb.enabled": "Active",
+    "gui.id.lbl.name": "Name:",
+    "gui.id.lbl.file": "IdentityFile:",
+    "gui.id.lbl.source": "Source:",
+    "gui.id.btn.save": "Save Identity",
+    "gui.id.dlg.pick_key": "Select key file",
+    "gui.id.status.saved": "Identity saved: {name}",
+    "gui.id.status.none": "No identity selected",
+    "gui.id.status.toggled": "Identity '{name}' active={enabled}",
+    "gui.id.dlg.delete_title": "Delete Identity",
+    "gui.id.dlg.delete_prompt": (
+        "Really delete identity '{name}'? References in hosts/groups will be cleared."
+    ),
+    "gui.id.status.deleted": "Identity deleted: {name}",
+    "gui.id.status.scanned": (
+        "Identity scan: found={discovered}, created={created}, updated={updated}"
+    ),
+    # Preview tab & global dialogs
+    "gui.preview.btn.refresh": "Refresh",
+    "gui.preview.btn.write": "Write to config.generated",
+    "gui.preview.btn.export": "Export As…",
+    "gui.dlg.validation_error": "Validation Error",
+    "gui.dlg.save_error": "Save Error",
+    "gui.dlg.import_select": "Import OpenSSH Config",
+    "gui.dlg.import_confirm_title": "Confirm Import",
+    "gui.dlg.import_confirm_body": (
+        "Importing will replace the current host database "
+        "(a timestamped backup of sshcnfgr.toml is created automatically beforehand). "
+        "Continue?"
+    ),
+    "gui.dlg.import_error": "Import Error",
+    "gui.dlg.import_validation_error": "Import Validation Error",
+    "gui.dlg.import_done": "Import Completed",
+    "gui.dlg.import_warnings": "\n\nWarnings:\n- {warnings}",
+    "gui.status.import_ok": "Import ok: {summary}",
+    "gui.dlg.export_select": "Export OpenSSH Config",
+    "gui.dlg.generate_error": "Generation Error",
+    "gui.status.generated": "Config generated: {target}",
+    "gui.status.dedup_applied": "Duplicate changes applied",
+    # Dedup dialog specific
+    "gui.dedup.window_title": "Review & Merge Duplicates",
+    "gui.dedup.title": (
+        "Potential Duplicates (same HostName / resolved IP + Port + User)"
+    ),
+    "gui.dedup.dns_tip": (
+        "Resolves hostnames once via DNS (Name -> IP + PTR hint) "
+        "to find hidden duplicates between IP addresses and hostnames."
+    ),
+    "gui.dedup.dns_reset_tip": "Discard DNS results and return to exact HostName matching",
+    "gui.dedup.box.merge": "Merge",
+    "gui.dedup.box.conflicts": "Conflicting Fields",
+    "gui.dedup.box.preview": "Preview",
+    "gui.dedup.lbl.remaining": "Remaining duplicates:",
+}

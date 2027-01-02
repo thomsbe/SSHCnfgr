@@ -6,6 +6,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from .i18n import tr
 from .model import HostDatabase, HostEntry
 
 DIRECTIVE_SPLIT_RE = re.compile(r"(?:[ \t]*=[ \t]*|[ \t]+)")
@@ -52,7 +53,7 @@ def _unquote_ssh_value(value: str) -> str:
 def import_ssh_config(path: Path) -> tuple[HostDatabase, ImportReport]:
     report = ImportReport()
     if not path.exists():
-        raise FileNotFoundError(f"Config nicht gefunden: {path}")
+        raise FileNotFoundError(tr("importer.not_found", path=path))
 
     hosts: list[HostEntry] = []
     global_options: dict[str, str] = {}
@@ -84,7 +85,7 @@ def import_ssh_config(path: Path) -> tuple[HostDatabase, ImportReport]:
 
         parts = DIRECTIVE_SPLIT_RE.split(line, maxsplit=1)
         if len(parts) != 2 or not parts[0] or not parts[1]:
-            report.warnings.append(f"Zeile {line_number}: kann nicht geparst werden: {raw_line}")
+            report.warnings.append(tr("importer.warn_parse", line=line_number, raw=raw_line))
             continue
 
         key, value = parts[0], parts[1].strip()
@@ -98,7 +99,7 @@ def import_ssh_config(path: Path) -> tuple[HostDatabase, ImportReport]:
             in_skipped_host = True
             seen_host_block = True
             report.warnings.append(
-                f"Zeile {line_number}: Match-Block '{value}' wird aktuell uebersprungen"
+                tr("importer.warn_match_skipped", line=line_number, value=value)
             )
             continue
 
@@ -115,7 +116,7 @@ def import_ssh_config(path: Path) -> tuple[HostDatabase, ImportReport]:
             for name in names:
                 if any(ch in name for ch in "*?!"):
                     report.warnings.append(
-                        f"Zeile {line_number}: Wildcard-Host '{name}' wurde uebersprungen"
+                        tr("importer.warn_wildcard_skipped", line=line_number, name=name)
                     )
                     continue
 
@@ -129,7 +130,12 @@ def import_ssh_config(path: Path) -> tuple[HostDatabase, ImportReport]:
                 if renamed:
                     report.renamed_hosts += 1
                     report.warnings.append(
-                        f"Zeile {line_number}: Host '{name}' umbenannt zu '{unique_name}'"
+                        tr(
+                            "importer.warn_renamed",
+                            line=line_number,
+                            name=name,
+                            unique=unique_name,
+                        )
                     )
 
             # Komplett uebersprungene Bloecke (z. B. nur Wildcards) duerfen ihre
@@ -145,7 +151,7 @@ def import_ssh_config(path: Path) -> tuple[HostDatabase, ImportReport]:
 
         if in_skipped_host:
             report.warnings.append(
-                f"Zeile {line_number}: Direktive fuer uebersprungenen Host-Block ignoriert ({key})"
+                tr("importer.warn_ignored_directive", line=line_number, key=key)
             )
             continue
 
@@ -168,7 +174,12 @@ def import_ssh_config(path: Path) -> tuple[HostDatabase, ImportReport]:
                     host.port = int(value)
                 except ValueError:
                     report.warnings.append(
-                        f"Zeile {line_number}: Port '{value}' ist ungueltig fuer Host '{host.name}'"
+                        tr(
+                            "importer.warn_invalid_port",
+                            line=line_number,
+                            value=value,
+                            host=host.name,
+                        )
                     )
             elif field_name == "identity_file":
                 host.identity_file = _unquote_ssh_value(value)

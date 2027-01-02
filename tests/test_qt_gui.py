@@ -79,8 +79,13 @@ class QtGuiTests(unittest.TestCase):
             with patch("sshcnfgr.gui.main_window.save_database", side_effect=_save):
                 window = SSHCnfgrWindow(db=load_database(db_path))
                 try:
+                    from sshcnfgr.i18n import tr
+
                     self.assertEqual(window.hosts_table.rowCount(), 3)
-                    self.assertIn("Dubletten (1)", window.btn_host_dedup.text())
+                    self.assertIn(
+                        tr("gui.hosts.btn.dedup_count", count=1),
+                        window.btn_host_dedup.text(),
+                    )
 
                     # Suche & "Nur aktive" testen.
                     window.host_only_active_cb.setChecked(True)
@@ -247,8 +252,13 @@ class QtGuiTests(unittest.TestCase):
                     sel_model.select(window.hosts_table.model().index(0, 0), flags)
                     sel_model.select(window.hosts_table.model().index(1, 0), flags)
 
+                    from sshcnfgr.i18n import tr
+
                     self.assertEqual(len(window.selected_host_ids()), 2)
-                    self.assertIn("2 Hosts markiert", window.lbl_bulk_selection.text())
+                    self.assertIn(
+                        tr("gui.hosts.bulk.many", count=2),
+                        window.lbl_bulk_selection.text(),
+                    )
                     self.assertFalse(window.btn_host_save.isEnabled())
 
                     # Beide markierten Hosts als 1. Gruppe 'prod' zuweisen.

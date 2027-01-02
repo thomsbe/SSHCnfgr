@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (with PEP 440 pre-release tags).
 
+## [1.1.4] - 2027-01-02
+
+Full Dual-Language support (German / English) across Qt6 GUI, Textual TUI, Click CLI, and core messages, plus EN/DE privacy policy and Winget 1.28.0 manifests.
+
+### Added
+- **Dual-Language i18n (`de` / `en`) with automatic OS language detection (`auto`):** New zero-dependency `src/sshcnfgr/i18n.py` and modular `src/sshcnfgr/locales/` catalogs detecting the OS language reliably across Linux (`LC_ALL`/`LC_MESSAGES`/`LANG`/`LANGUAGE`), Windows (Win32 `GetUserDefaultUILanguage` / `GetUserDefaultLocaleName`), and macOS (CoreFoundation `CFLocaleCopyPreferredLanguages` + env vars), defaulting to `en` on non-German systems.
+- **Language switching & persistence across all interfaces:**
+  - **Qt6 GUI:** New **Language / Sprache** menu (`Automatic (System)`, `Deutsch`, `English`) with instant live UI retranslation without restart.
+  - **Textual TUI:** New `Ctrl+L` shortcut toggling `de` ↔ `en` and persisting the choice.
+  - **CLI & Env:** New global `--lang [auto|de|en]` flag and `SSHCNFGR_LANG` environment override (including localized `--help`).
+  - Persists `language` in `[ui]` inside `~/.ssh/sshcnfgr.toml` without overwriting the saved theme.
+- **Public Privacy Policy (EN + DE) & Winget Schema `1.28.0`:** Added `PRIVACY.md` (English) and `doc/PRIVACY.de.md` (German) covering local persistence, optional user-triggered DNS lookups, backups, retention/deletion, user controls, and security; updated `packaging/winget/generate_manifest.py` to schema `1.28.0` with localized `PrivacyUrl` entries.
+- **Automated i18n test suite (`tests/test_i18n.py`):** Verifies 100% key and format-placeholder parity between `de` and `en`, Linux/Windows/macOS detection, settings persistence, neutral config comments, and live Qt6 GUI language switching.
+
+### Changed
+- **Neutral English comments in `config.generated`:** Section and Match comments (`# === Group: ... ===`, `# === Ungrouped ===`, `# === Group Defaults (Match) ===`) are now emitted in neutral English regardless of the active UI language (`# IP:` comments unchanged).
+
 ## [1.1.2] - 2026-12-28
 
 Standalone macOS `.app` bundle and `.dmg` installer (Apple Silicon `arm64`) with automated GitHub Release workflow.

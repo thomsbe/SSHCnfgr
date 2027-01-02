@@ -183,7 +183,7 @@ uv run twine check dist/*
 uv publish
 ```
 
-Weitere Dokumente: [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [LICENSE](LICENSE) (MIT).
+Weitere Dokumente: [CHANGELOG.md](CHANGELOG.md), [Datenschutz (DE)](doc/PRIVACY.de.md) / [PRIVACY.md (EN)](PRIVACY.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [LICENSE](LICENSE) (MIT).
 
 ---
 
@@ -218,4 +218,4 @@ On Windows (x64, without Python or `uv`), download `SSHCnfgr-*-x64-setup.exe` fr
 
 On macOS (Apple Silicon `arm64`, without Python or `uv`), download `SSHCnfgr-*-macos-arm64.dmg` from [GitHub Releases](https://github.com/thomsbe/SSHCnfgr/releases) and drag `SSHCnfgr.app` to `Applications` (opens the Qt6 GUI on double-click; symlink `SSHCnfgr.app/Contents/MacOS/SSHCnfgr` to `~/.local/bin/sshcnfgr` for CLI/TUI access). See [doc/macos-release.md](doc/macos-release.md) for local build and signing details.
 
-Licensed under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for security reporting and [CONTRIBUTING.md](CONTRIBUTING.md) for development details.
+Licensed under the [MIT License](LICENSE). See [PRIVACY.md](PRIVACY.md) ([Deutsch](doc/PRIVACY.de.md)) for privacy details, [SECURITY.md](SECURITY.md) for security reporting, and [CONTRIBUTING.md](CONTRIBUTING.md) for development details.

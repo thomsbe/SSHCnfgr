@@ -48,6 +48,22 @@ class WingetManifestTests(unittest.TestCase):
             self.assertIn(f"InstallerSha256: {sha.upper()}", installer_yaml)
             self.assertIn("SSHCnfgr-1.0.0-x64-setup.exe", installer_yaml)
 
+            for manifest_path in written:
+                text = manifest_path.read_text(encoding="utf-8")
+                self.assertIn("ManifestVersion: 1.28.0", text)
+                self.assertIn("1.28.0.schema.json", text)
+
+            en_locale = (out_dir / "ThomsBe.SSHCnfgr.locale.en-US.yaml").read_text(encoding="utf-8")
+            de_locale = (out_dir / "ThomsBe.SSHCnfgr.locale.de-DE.yaml").read_text(encoding="utf-8")
+            self.assertIn(
+                "PrivacyUrl: https://github.com/thomsbe/SSHCnfgr/blob/main/PRIVACY.md",
+                en_locale,
+            )
+            self.assertIn(
+                "PrivacyUrl: https://github.com/thomsbe/SSHCnfgr/blob/main/doc/PRIVACY.de.md",
+                de_locale,
+            )
+
     def test_generate_winget_manifests_rejects_invalid_sha256(self) -> None:
         mod = _load_module("winget_manifest_gen", "packaging/winget/generate_manifest.py")
         with tempfile.TemporaryDirectory() as tmp_dir:

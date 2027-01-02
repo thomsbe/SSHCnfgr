@@ -1,4 +1,4 @@
-"""Erzeugt Winget-Manifestdateien (Schema 1.6.0) fuer microsoft/winget-pkgs.
+"""Erzeugt Winget-Manifestdateien (Schema 1.28.0) fuer microsoft/winget-pkgs.
 
 Nutzt die GitHub-Release-URL und SHA-256-Pruefsumme des Inno-Setup-Installers,
 sodass das Ergebnis direkt mit `winget validate --manifest <ordner>` geprueft
@@ -13,9 +13,11 @@ import sys
 from pathlib import Path
 
 PACKAGE_ID = "ThomsBe.SSHCnfgr"
-MANIFEST_VERSION = "1.6.0"
+MANIFEST_VERSION = "1.28.0"
 INNO_PRODUCT_CODE = "{8E6A5B2C-4F1D-4C9A-9D3B-7A6E5C1B2D4E}_is1"
 REPO_URL = "https://github.com/thomsbe/SSHCnfgr"
+PRIVACY_URL_EN = f"{REPO_URL}/blob/main/PRIVACY.md"
+PRIVACY_URL_DE = f"{REPO_URL}/blob/main/doc/PRIVACY.de.md"
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -78,6 +80,7 @@ def _build_default_locale_yaml(version: str) -> str:
         "Publisher: Thomas Baer\n"
         f"PublisherUrl: {REPO_URL}\n"
         f"PublisherSupportUrl: {REPO_URL}/issues\n"
+        f"PrivacyUrl: {PRIVACY_URL_EN}\n"
         "Author: Thomas Baer\n"
         "PackageName: SSHCnfgr\n"
         f"PackageUrl: {REPO_URL}\n"
@@ -115,6 +118,7 @@ def _build_de_locale_yaml(version: str) -> str:
         "Publisher: Thomas Baer\n"
         f"PublisherUrl: {REPO_URL}\n"
         f"PublisherSupportUrl: {REPO_URL}/issues\n"
+        f"PrivacyUrl: {PRIVACY_URL_DE}\n"
         "Author: Thomas Baer\n"
         "PackageName: SSHCnfgr\n"
         f"PackageUrl: {REPO_URL}\n"

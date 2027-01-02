@@ -62,6 +62,7 @@ include = [
   "/src",
   "/README.md",
   "/LICENSE",
+  "/PRIVACY.md",
   "/SECURITY.md",
   "/CHANGELOG.md",
 ]
